@@ -5,6 +5,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { File } from 'expo-file-system';
 import PushUpPractice, { localPracticeDay, practiceStorageKey } from './PushUpPractice';
 import TimedTestPractice from './TimedTestPractice';
+import VideoPractice from './VideoPractice';
 import { TrainingSummary } from './TrainingStatus';
 import { Account, Create, Feed, Library, Profile, Result, Wallet, Workout } from './screens';
 import Plan from './Plan';
@@ -174,9 +175,9 @@ function FitMirror({ user }) {
     if (attempt) go({ name: 'result', attempt });
   }
 
-  function start(workout) {
+  function start(workout, practice, uri) {
     currentAttempt.current = null;
-    go({ name: 'practice', workout });
+    go({ name: 'practice', workout, practice, uri });
   }
 
   function tip(workout) {
@@ -195,9 +196,16 @@ function FitMirror({ user }) {
 
   if (!state) return <SafeAreaView style={styles.body}><Loader /></SafeAreaView>;
 
-  if (page?.name === 'practice' && page.workout.test_only) {
+  if (page?.name === 'practice' && page.practice === 'timed') {
     return <SafeAreaView style={styles.body}><TimedTestPractice key={page.workout.id} workout={page.workout} onBack={back} onComplete={() => {
       const attempt = complete(page.workout, 'preview');
+      if (attempt) setStack(previous => [...previous.slice(0, -1), { name: 'result', attempt }]);
+    }} /></SafeAreaView>;
+  }
+
+  if (page?.name === 'practice' && page.practice === 'video') {
+    return <SafeAreaView style={styles.body}><VideoPractice key={page.workout.id} workout={page.workout} uri={page.uri} onBack={back} onComplete={() => {
+      const attempt = complete(page.workout, 'camera');
       if (attempt) setStack(previous => [...previous.slice(0, -1), { name: 'result', attempt }]);
     }} /></SafeAreaView>;
   }
@@ -218,7 +226,7 @@ function FitMirror({ user }) {
     const workout = online.find(row => row.id === page.workout.id) || page.workout;
     content = <Workout key={workout.id} workout={workout} state={state} demo={demo} back={back} save={save} like={like}
       schedule={() => go({ name: 'schedule-workout', workout })} download={download}
-      start={() => start(workout)} preview={() => showCompletion(workout, 'preview')} log={() => showCompletion(workout, 'manual')} tip={tip} />;
+      start={(practice, uri) => start(workout, practice, uri)} preview={() => showCompletion(workout, 'preview')} log={() => showCompletion(workout, 'manual')} tip={tip} />;
   } else if (page?.name === 'result') {
     content = <Result attempt={page.attempt} back={back} showPlan={() => select('plan')} showWallet={() => select('profile', 'wallet')}
       showProgress={() => select('profile', page.attempt.mode === 'preview' ? 'test-progress' : undefined)} />;

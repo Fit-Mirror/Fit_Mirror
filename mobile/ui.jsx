@@ -1,5 +1,6 @@
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { workoutPractice } from './flow.mjs';
 
 export const colors = {
   background: '#0C0B10', surface: '#19171F', border: '#37323F', primary: '#C045FF',
@@ -59,6 +60,7 @@ export function Loader() {
 
 export function WorkoutRow({ workout, onPress, checked = false }) {
   const image = workout.thumbnail_url && { uri: workout.thumbnail_url };
+  const practice = workoutPractice(workout, workout.uri);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={checked ? `${workout.title}, completed` : workout.title} onPress={onPress}
       style={({ pressed }) => [styles.workoutRow, pressed && styles.dim]}>
@@ -66,7 +68,8 @@ export function WorkoutRow({ workout, onPress, checked = false }) {
       <View style={styles.rowText}>
         <Text numberOfLines={2} style={styles.heading}>{workout.title}</Text>
         <Text numberOfLines={1} style={styles.copy}>{[workout.creator_name, workout.difficulty || workout.category].filter(Boolean).join(' · ')}</Text>
-        <Text numberOfLines={1} style={styles.copy}>{workout.test_only ? `Timed test · ${workout.duration_seconds}s · ${workout.training_stat}` : workout.tracker ? 'Camera tracking · Strength' : 'Watch and log manually'}</Text>
+        <Text numberOfLines={1} style={styles.copy}>{practice === 'timed' ? `Timed test · ${workout.duration_seconds}s · ${workout.training_stat}`
+          : practice === 'push-up' ? 'Camera tracking · Strength' : practice === 'video' ? 'Follow along with your camera' : 'Log manually'}</Text>
       </View>
       <Icon name={checked ? 'checkmark-circle' : 'chevron-forward'} size={19} />
     </Pressable>

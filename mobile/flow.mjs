@@ -28,6 +28,12 @@ export const TEST_WORKOUTS = [
 export const BUILT_IN_WORKOUTS = [DEMO_WORKOUT, ...TEST_WORKOUTS];
 export const TRAINING_STATS = ['strength', 'endurance', 'mobility'];
 
+export function workoutPractice(workout, uri = workout.video_url) {
+  if (workout.test_only) return 'timed';
+  if (workout.tracker === 'push-up') return 'push-up';
+  return typeof uri === 'string' && /^(https?:\/\/|file:\/\/|content:\/\/).+/i.test(uri.trim()) ? 'video' : 'manual';
+}
+
 function workoutStat(workout) {
   // Prototype scoring is deliberately curated rather than trusting creator labels.
   if (workout.id === DEMO_WORKOUT.id) return 'strength';
@@ -91,7 +97,7 @@ export function recordCompletion(state, workout, { day, mode, preview, id, at })
   const entries = state.transactions.filter(entry => entry.amount > 0);
   const workoutEntries = entries.filter(entry => entry.workoutId === workout.id);
   const dayTotal = entries.filter(entry => entry.day === day).reduce((sum, entry) => sum + entry.amount, 0);
-  const canEarn = preview && !workout.test_only && mode !== 'manual' && dayTotal < 40
+  const canEarn = preview && !workout.test_only && (mode === 'preview' || (mode === 'camera' && workout.tracker === 'push-up')) && dayTotal < 40
     && workoutEntries.length < 20 && !workoutEntries.some(entry => entry.day === day);
   const attempt = {
     id, workoutId: workout.id, title: workout.title, day, mode, at, reward: canEarn ? 5 : 0,

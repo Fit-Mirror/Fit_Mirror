@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEMO_WORKOUT, TEST_WORKOUTS, emptyFlow, plannedWorkouts, recordCompletion, scheduleWorkout, trainingProgress, unscheduleWorkout, walletBalance } from './flow.mjs';
+import { DEMO_WORKOUT, TEST_WORKOUTS, emptyFlow, plannedWorkouts, recordCompletion, scheduleWorkout, trainingProgress, unscheduleWorkout, walletBalance, workoutPractice } from './flow.mjs';
+
+test('older published videos can start camera practice without tracker metadata', () => {
+  assert.equal(workoutPractice({ title: 'Yoga', video_url: 'https://storage.example/yoga.mp4' }), 'video');
+  assert.equal(workoutPractice({ title: 'Offline workout' }, 'file:///download.mp4'), 'video');
+  assert.equal(workoutPractice({ title: 'No video', video_url: ' ' }), 'manual');
+  assert.equal(workoutPractice(DEMO_WORKOUT), 'push-up');
+  assert.equal(workoutPractice(TEST_WORKOUTS[0]), 'timed');
+});
 
 test('calendar dates preserve weekly plans and show a dated workout only once', () => {
   const friday = new Date(2026, 11, 11);
@@ -45,6 +53,15 @@ test('daily and per-workout limits still record completed sessions', () => {
 test('manual workout logs and signed-in practice earn no preview FIT', () => {
   assert.equal(finish(emptyFlow(), '2026-12-07', { mode: 'manual' }).attempt.reward, 0);
   assert.equal(finish(emptyFlow(), '2026-12-07', { mode: 'camera', preview: false }).attempt.reward, 0);
+});
+
+test('published video practice records a camera session without invented sets or rewards', () => {
+  const workout = { id: 'published-video', title: 'Yoga', video_url: 'https://storage.example/yoga.mp4' };
+  const { attempt, state } = finish(emptyFlow(), '2026-12-07', { workout, mode: 'camera' });
+  assert.equal(attempt.mode, 'camera');
+  assert.equal(attempt.sets, undefined);
+  assert.equal(attempt.trainingPoints, 0);
+  assert.equal(walletBalance(state), 0);
 });
 
 test('test exercises award their own simulated stat without FIT or real training progress', () => {

@@ -25,7 +25,7 @@
       "./with-launcher-inset.cjs",
       ["react-native-pose-detection", {
         "model": "lite",
-        "cameraPermissionText": "Fit Mirror uses your camera to track your push-up reps on this device."
+        "cameraPermissionText": "Fit Mirror uses your camera to track your movements during workout practice on this device."
       }],
       ["expo-image-picker", {
         "photosPermission": "Fit Mirror lets you select a workout video from your library.",

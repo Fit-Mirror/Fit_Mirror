@@ -5,7 +5,7 @@ import * as Sharing from 'expo-sharing';
 import { File } from 'expo-file-system';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Button, Card, Chip, Icon, Loader, Notice, Screen, WorkoutRow, colors, styles } from './ui';
-import { BUILT_IN_WORKOUTS, DEMO_WORKOUT, EXERCISES, TEST_WORKOUTS, REWARD_ITEMS, walletBalance } from './flow.mjs';
+import { BUILT_IN_WORKOUTS, DEMO_WORKOUT, EXERCISES, TEST_WORKOUTS, REWARD_ITEMS, walletBalance, workoutPractice } from './flow.mjs';
 import TrainingStatus from './TrainingStatus';
 import { publishWorkout, requireData, supabase } from './data';
 
@@ -71,6 +71,7 @@ export function Workout({ workout, state, demo, back, save, like, schedule, down
   const liked = state.liked.includes(workout.id);
   const downloaded = state.downloads[workout.id];
   const uri = downloaded?.uri && new File(downloaded.uri).exists ? downloaded.uri : workout.video_url;
+  const practice = workoutPractice(workout, uri);
   const showPushUpPreview = workout.id === DEMO_WORKOUT.id;
 
   async function run(action, message) {
@@ -95,8 +96,8 @@ export function Workout({ workout, state, demo, back, save, like, schedule, down
       {!showPushUpPreview && !!workout.description && <Text style={styles.copy}>{workout.description}</Text>}
       {workout.instructions?.map((instruction, index) => <Text key={instruction} style={styles.copy}>{index + 1}. {instruction}</Text>)}
       {showPushUpPreview && <PushUpPreview />}
-      {workout.test_only ? <Button label={`Start ${workout.duration_seconds}s test`} icon="timer-outline" onPress={start} />
-        : workout.tracker ? <Button label="Start camera practice" icon="camera-outline" onPress={start} />
+      {practice === 'timed' ? <Button label={`Start ${workout.duration_seconds}s test`} icon="timer-outline" onPress={() => start(practice)} />
+        : practice !== 'manual' ? <Button label="Start camera practice" icon="camera-outline" onPress={() => start(practice, uri)} />
         : <Button label="Log workout" icon="checkmark" onPress={log} />}
       <View style={layout.actions}>
         <View style={layout.scheduleAction}><Button label="Add to plan" icon="calendar-outline" kind="secondary" onPress={schedule} /></View>
@@ -119,6 +120,7 @@ export function Workout({ workout, state, demo, back, save, like, schedule, down
           <Pressable accessibilityRole="button" accessibilityLabel="Dismiss more actions" style={StyleSheet.absoluteFill} onPress={() => setMore(false)} />
           <Card style={layout.menu}>
             <Text style={styles.heading}>More actions</Text>
+            {practice === 'video' && <Button label="Log workout" icon="checkmark" kind="secondary" onPress={() => fromMenu(log)} />}
             <Button label={liked ? 'Unlike workout' : 'Like workout'} icon={liked ? 'heart' : 'heart-outline'} kind="secondary" disabled={busy}
               onPress={() => fromMenu(() => run(() => like(workout), liked ? 'Like removed.' : 'Workout liked.'))} />
             {!!workout.video_url && !downloaded && <Button label="Watch offline" icon="download-outline" kind="secondary" disabled={busy}
@@ -140,9 +142,10 @@ export function Result({ attempt, back, showPlan, showWallet, showProgress }) {
     <Screen title={attempt.mode === 'preview' ? 'Preview complete' : 'Workout complete'} intro={attempt.title} onBack={back}>
       <Card style={layout.hero}>
         <View style={layout.completionHalo}><Icon name="checkmark" size={42} color={colors.light} /></View>
-        <Text style={layout.heroTitle}>{attempt.testOnly ? `${attempt.durationSeconds}s test recorded` : attempt.mode === 'manual' ? 'Session logged' : `${attempt.sets || 1} ${attempt.sets > 1 ? 'sets' : 'set'} of 10 reps`}</Text>
+        <Text style={layout.heroTitle}>{attempt.testOnly ? `${attempt.durationSeconds}s test recorded` : attempt.mode === 'manual' ? 'Session logged'
+          : attempt.sets ? `${attempt.sets} ${attempt.sets > 1 ? 'sets' : 'set'} of 10 reps` : 'Camera practice recorded'}</Text>
         <Text style={styles.copy}>{attempt.testOnly ? 'Test data only. This result does not change your training level or FIT balance.' : attempt.mode === 'preview' ? 'This was a simulated set. Your plan and test balance reflect the preview.'
-          : attempt.mode === 'manual' ? 'This was logged manually.' : 'Your camera practice was recorded for today.'}</Text>
+          : attempt.mode === 'manual' ? 'This was logged manually.' : 'Saved to today’s activity.'}</Text>
         {!!attempt.trainingStat && <Text style={styles.heading}>{attempt.trainingStat[0].toUpperCase() + attempt.trainingStat.slice(1)} +{attempt.trainingPoints || 0}{attempt.mode === 'preview' ? ' test points' : ' training points'}</Text>}
         {!!attempt.trainingStat && !attempt.trainingPoints && <Text style={styles.copy}>{attempt.mode === 'manual' ? 'Manual logs do not award training points.' : 'Points for this workout were already recorded today. You can keep practicing.'}</Text>}
         {!!attempt.reward && <Text style={layout.eyebrow}>+{attempt.reward} TEST FIT</Text>}
@@ -187,7 +190,8 @@ export function Library({ section, state, back, open, removeDownload }) {
       {section === 'saved' && (saved.length ? saved.map(workout => <WorkoutRow key={workout.id} workout={workout} onPress={() => open(workout)} />)
         : <Notice>Save a workout from the feed to see it here.</Notice>)}
       {section === 'history' && (history.length ? history.map(attempt => <Card key={attempt.id}>
-        <Text style={styles.heading}>{attempt.title}</Text><Text style={styles.copy}>{attempt.day} · {attempt.mode === 'preview' ? 'Simulated' : attempt.mode === 'manual' ? 'Manually logged' : `${(attempt.sets || 1) * 10} tracked reps`}</Text>
+        <Text style={styles.heading}>{attempt.title}</Text><Text style={styles.copy}>{attempt.day} · {attempt.mode === 'preview' ? 'Simulated'
+          : attempt.mode === 'manual' ? 'Manually logged' : attempt.sets ? `${attempt.sets * 10} tracked reps` : 'Camera practice'}</Text>
       </Card>) : <Notice>Your completed sessions will appear here.</Notice>)}
       {section === 'downloads' && (downloads.length ? downloads.map(workout => (
         <Card key={workout.id}>
