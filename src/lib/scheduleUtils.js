@@ -1,3 +1,6 @@
+import { addDays, startOfWeek } from 'date-fns';
+import { plannedFor } from '@/lib/webTraining';
+
 /**
  * Weekly Schedule Utilities
  * Manages the user's weekly workout planner state and achievement generation.
@@ -27,16 +30,15 @@ export function generateAchievements(schedule) {
   const monthly = [];
 
   const today = new Date();
-  const dayNames = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
-  const todayKey = dayNames[today.getDay()];
 
   // Daily tasks from today's scheduled workouts
-  const todayWorkouts = schedule[todayKey] || [];
+  const todayWorkouts = plannedFor(schedule, today);
   todayWorkouts.forEach(w => {
+    const prescription = w.sets && w.reps ? `${w.sets}×${w.reps} ` : '';
     daily.push({
-      id: `daily-${w.workout_id}-${todayKey}`,
-      title: `${w.sets}×${w.reps} ${w.title}`,
-      description: `Complete ${w.sets} sets of ${w.reps} reps of ${w.title}`,
+      id: `daily-${w.workout_id}`,
+      title: `${prescription}${w.title}`,
+      description: `Complete ${w.title} from today’s plan`,
       reward: 15,
       progress: Math.floor(Math.random() * 60),
       target: 100,
@@ -57,7 +59,8 @@ export function generateAchievements(schedule) {
   }
 
   // Weekly tasks from entire schedule
-  const allScheduled = DAYS.flatMap(d => schedule[d] || []);
+  const week = Array.from({ length: 7 }, (_, index) => plannedFor(schedule, addDays(startOfWeek(today), index)));
+  const allScheduled = week.flat();
   const workoutCounts = {};
   allScheduled.forEach(w => {
     workoutCounts[w.title] = (workoutCounts[w.title] || 0) + 1;
@@ -76,7 +79,7 @@ export function generateAchievements(schedule) {
     }
   });
 
-  const activeDays = DAYS.filter(d => (schedule[d] || []).length > 0).length;
+  const activeDays = week.filter(workouts => workouts.length > 0).length;
   if (activeDays >= 3) {
     weekly.push({
       id: 'weekly-consistency',

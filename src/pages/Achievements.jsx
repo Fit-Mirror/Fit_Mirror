@@ -1,12 +1,11 @@
-import { useState, useEffect } from 'react';
-import { entities } from '@/api/entities';
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Trophy, Star, Calendar, Flame, Coins, CheckCircle2, Circle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { generateAchievements, buildEmptySchedule } from '@/lib/scheduleUtils';
+import { generateAchievements } from '@/lib/scheduleUtils';
+import { usePlan } from '@/lib/webTraining';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 
@@ -62,14 +61,7 @@ function AchievementCard({ task, index }) {
 
 export default function Achievements() {
   const [activeTab, setActiveTab] = useState('daily');
-  const [schedule, setSchedule] = useState(buildEmptySchedule());
-
-  useEffect(() => {
-    const saved = localStorage.getItem('fitMirrorSchedule');
-    if (saved) {
-      try { setSchedule(JSON.parse(saved)); } catch {}
-    }
-  }, []);
+  const schedule = usePlan();
 
   const achievements = generateAchievements(schedule);
   const tasks = achievements[activeTab] || [];

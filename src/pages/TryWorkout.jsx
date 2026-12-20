@@ -522,8 +522,8 @@ export default function TryWorkout() {
   const displayedScore = liveScore ?? 0;
 
   return (
-    <div className="fixed inset-0 bg-black text-white flex flex-col">
-      <div className="flex items-center justify-between px-4 py-3 z-10 bg-black/70 backdrop-blur-sm border-b border-white/10">
+    <div className="fixed inset-0 bg-background text-foreground flex flex-col">
+      <div className="flex items-center justify-between px-4 py-3 z-10 bg-card border-b border-border">
         <Button
           variant="ghost"
           size="icon"
@@ -556,7 +556,7 @@ export default function TryWorkout() {
         </div>
       </div>
 
-      <div className="px-4 pt-3 bg-black">
+      <div className="px-4 pt-3 bg-background">
         <div className="mx-auto grid grid-cols-2 gap-1 max-w-sm rounded-xl bg-white/10 p-1">
           {[
             { id: 'live', label: 'Live', icon: Camera },

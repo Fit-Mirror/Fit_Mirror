@@ -1,6 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 
-const DEFAULT_COLORS = ['#00e5a0', '#7c3aed', '#f97316'];
+const DEFAULT_COLORS = ['#c045ff', '#7c3aed', '#4010a0'];
 
 const SettingsContext = createContext();
 

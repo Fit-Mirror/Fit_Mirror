@@ -73,7 +73,7 @@ export default function CreateWorkout() {
       });
 
       toast({ title: 'Workout created!', description: 'Your workout is now live on the feed.' });
-      navigate('/');
+      navigate('/exercise');
     } catch (error) {
       toast({ title: 'Could not publish workout', description: error.message, variant: 'destructive' });
     } finally {
@@ -82,12 +82,12 @@ export default function CreateWorkout() {
   };
 
   return (
-    <div className="min-h-screen">
+    <div className="fit-page">
       {/* Header */}
-      <div className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border px-8 py-4">
-        <div className="flex items-center justify-between">
+      <div className="mb-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="font-space font-bold text-2xl">Create Workout</h1>
+            <h1 className="fit-title">Create workout</h1>
             <p className="text-sm text-muted-foreground mt-0.5">Upload a reference video and set the scoring rules</p>
           </div>
           <Button
@@ -100,7 +100,7 @@ export default function CreateWorkout() {
         </div>
       </div>
 
-      <div className="px-8 py-6 flex gap-8">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,23rem)]">
         {/* Left — form */}
         <div className="flex-1 space-y-5">
           <div>

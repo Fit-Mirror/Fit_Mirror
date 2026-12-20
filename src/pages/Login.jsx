@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '@/api/supabaseClient';
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff } from 'lucide-react';
-const logo = '/logo.png';
+import logo from '../../mobile/assets/icon.png';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';

@@ -1,75 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import SideNav from './BottomNav';
-import { PanelLeftOpen } from 'lucide-react';
+import BottomNav from './BottomNav';
 import { useSettings } from '@/lib/SettingsContext';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { cn } from '@/lib/utils';
-
-function buildMeshStyle(colors) {
-  return {
-    background: `
-      radial-gradient(ellipse at 15% 25%, ${colors[0]}55 0%, transparent 55%),
-      radial-gradient(ellipse at 85% 75%, ${colors[1]}55 0%, transparent 55%),
-      radial-gradient(ellipse at 70% 10%, ${colors[2]}55 0%, transparent 55%)
-    `,
-  };
-}
 
 export default function AppLayout() {
-  const location = useLocation();
-  const [collapsed, setCollapsed] = useState(false);
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const isMobile = useIsMobile();
+  const { pathname } = useLocation();
   const { bgColors, bgEnabled } = useSettings();
-
-  const hiddenPaths = ['/try/', '/result/'];
-  const sidebarHidden = hiddenPaths.some(p => location.pathname.includes(p));
-  const sidebarCollapsed = isMobile ? !mobileNavOpen : collapsed;
+  const immersive = pathname.startsWith('/try/') || pathname.startsWith('/result/');
 
   useEffect(() => {
-    setMobileNavOpen(false);
-  }, [location.pathname]);
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   return (
-    <div className={cn('min-h-screen text-foreground flex', !bgEnabled && 'bg-background')}>
-      {/* Fixed gradient layer — sits behind all content */}
-      {bgEnabled && (
-        <div
-          className="fixed inset-0 -z-10 pointer-events-none"
-          style={buildMeshStyle(bgColors)}
-        />
-      )}
-
-      {!sidebarHidden && (!isMobile || mobileNavOpen) && (
-        <SideNav collapsed={sidebarCollapsed} onCollapse={() => isMobile ? setMobileNavOpen(false) : setCollapsed(true)} />
-      )}
-
-      {/* Floating re-open button when collapsed */}
-      {!sidebarHidden && !isMobile && collapsed && (
-        <button
-          onClick={() => setCollapsed(false)}
-          aria-label="Open navigation"
-          className="fixed top-4 left-4 z-50 w-9 h-9 rounded-xl bg-card/80 backdrop-blur-sm border border-border shadow-sm flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/30 transition-all duration-150"
-        >
-          <PanelLeftOpen className="w-4 h-4" />
-        </button>
-      )}
-
-      <main
-        className={`min-w-0 flex-1 min-h-screen overflow-y-auto transition-all duration-300 ${
-          sidebarHidden || collapsed ? 'ml-0' : 'md:ml-60'
-        }`}
-      >
-        {!sidebarHidden && isMobile && (
-          <div className="border-b border-border px-4 py-2">
-            <button type="button" aria-label="Open navigation" aria-expanded={mobileNavOpen}
-              onClick={() => setMobileNavOpen(true)}
-              className="flex size-10 items-center justify-center rounded-lg border border-border bg-card">
-              <PanelLeftOpen className="size-4" />
-            </button>
-          </div>
-        )}
+    <div className="min-h-dvh">
+      {bgEnabled && <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10" style={{
+        background: `radial-gradient(ellipse at 10% 10%, ${bgColors[0]}33, transparent 55%), radial-gradient(ellipse at 90% 60%, ${bgColors[1]}33, transparent 60%), radial-gradient(ellipse at 65% 5%, ${bgColors[2]}26, transparent 45%)`,
+      }} />}
+      {!immersive && <BottomNav />}
+      <main id="main-content" className={immersive ? 'min-w-0' : 'min-w-0 pb-24 md:pb-8'}>
         <Outlet />
       </main>
     </div>

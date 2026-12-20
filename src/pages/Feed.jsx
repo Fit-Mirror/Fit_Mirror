@@ -1,124 +1,94 @@
-import { useState, useEffect } from 'react';
-import { entities } from '@/api/entities';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Plus, Shuffle } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { entities } from '@/api/entities';
 import { supabase } from '@/api/supabaseClient';
 import { useAuth } from '@/lib/AuthContext';
 import { useWorkoutActions } from '@/lib/useWorkoutActions';
 import WorkoutCard from '@/components/shared/WorkoutCard';
 import CategoryFilter from '@/components/shared/CategoryFilter';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { seedWorkoutsIfEmpty } from '@/lib/seedData';
-import { Link } from 'react-router-dom';
-import { Camera } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { DEMO_WORKOUT } from '@/lib/webTraining';
+import pushUpPreview from '../../mobile/assets/push-up-preview.jpg';
+
+function ExerciseList({ workouts, userId, liked, saved }) {
+  const { likedIds, savedIds, likeDeltas, saveDeltas, toggleLike, toggleSave } = useWorkoutActions({
+    initialLikedIds: liked.map(item => item.workout_id), initialSavedIds: saved.map(item => item.workout_id), userId,
+  });
+  return (
+    <div className="grid gap-2.5 lg:grid-cols-2">
+      {workouts.map(workout => (
+        <WorkoutCard key={workout.id} workout={workout} isLiked={likedIds.has(workout.id)} isSaved={savedIds.has(workout.id)}
+          likeDelta={likeDeltas[workout.id]} saveDelta={saveDeltas[workout.id]}
+          onLike={userId && !workout.demo ? () => toggleLike(workout) : undefined}
+          onSave={userId && !workout.demo ? () => toggleSave(workout) : undefined} />
+      ))}
+    </div>
+  );
+}
+
+async function engagements(table, userId) {
+  const { data, error } = await supabase.from(table).select('workout_id').eq('user_id', userId);
+  if (error) throw error;
+  return data || [];
+}
 
 export default function Feed() {
   const [category, setCategory] = useState('all');
+  const [order, setOrder] = useState([]);
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const userId = user?.id;
 
   useEffect(() => {
-    seedWorkoutsIfEmpty()
-      .then(() => queryClient.invalidateQueries({ queryKey: ['workouts'] }))
-      .catch(console.error);
-  }, []);
+    seedWorkoutsIfEmpty().then(() => queryClient.invalidateQueries({ queryKey: ['workouts'] })).catch(console.error);
+  }, [queryClient]);
 
-  const { data: workouts = [], isLoading } = useQuery({
-    queryKey: ['workouts'],
-    queryFn: () => entities.Workout.list('-created_date', 50),
+  const { data: workouts = [], isLoading, isError } = useQuery({
+    queryKey: ['workouts'], queryFn: () => entities.Workout.list('-created_date', 50),
+  });
+  const liked = useQuery({
+    queryKey: ['liked-workouts', userId], queryFn: () => engagements('workout_likes', userId), enabled: Boolean(userId),
+  });
+  const saved = useQuery({
+    queryKey: ['saved-workouts', userId], queryFn: () => engagements('saved_workouts', userId), enabled: Boolean(userId),
   });
 
-  // Fetch IDs of workouts the current user has liked
-  const { data: likedRows = [] } = useQuery({
-    queryKey: ['liked-workouts', user?.id],
-    queryFn: async () => {
-      if (!user) return [];
-      const { data } = await supabase
-        .from('workout_likes')
-        .select('workout_id')
-        .eq('user_id', user.id);
-      return data || [];
-    },
-    enabled: !!user,
-  });
+  const base = [{ ...DEMO_WORKOUT, thumbnail_url: pushUpPreview }, ...workouts.filter(workout => !workout.is_pro)];
+  const orderIndex = new Map(order.map((id, index) => [id, index]));
+  let items = base;
+  if (category === 'trending') items = base.filter(workout => !workout.demo).sort((a, b) => (b.likes || 0) - (a.likes || 0));
+  else if (category !== 'all') items = base.filter(workout => workout.category === category);
+  else if (order.length) items = [...base].sort((a, b) => (orderIndex.get(a.id) ?? Infinity) - (orderIndex.get(b.id) ?? Infinity));
 
-  // Fetch IDs of workouts the current user has saved
-  const { data: savedRows = [] } = useQuery({
-    queryKey: ['saved-workouts', user?.id],
-    queryFn: async () => {
-      if (!user) return [];
-      const { data } = await supabase
-        .from('saved_workouts')
-        .select('workout_id')
-        .eq('user_id', user.id);
-      return data || [];
-    },
-    enabled: !!user,
-  });
-
-  const { likedIds, savedIds, likeDeltas, saveDeltas, toggleLike, toggleSave } = useWorkoutActions({
-    initialLikedIds: likedRows.map(r => r.workout_id),
-    initialSavedIds: savedRows.map(r => r.workout_id),
-    userId: user?.id ?? null,
-  });
-
-  const getFiltered = () => {
-    const base = workouts.filter(w => !w.is_pro);
-    if (category === 'trending') {
-      return [...base].sort((a, b) => (b.likes || 0) - (a.likes || 0));
+  function shuffle() {
+    const ids = items.map(workout => workout.id);
+    for (let index = ids.length - 1; index > 0; index--) {
+      const other = Math.floor(Math.random() * (index + 1));
+      [ids[index], ids[other]] = [ids[other], ids[index]];
     }
-    if (category === 'all') return base;
-    return base.filter(w => w.category === category);
-  };
-
-  const filtered = getFiltered();
+    setOrder(ids);
+  }
 
   return (
-    <div className="min-h-screen">
-      {/* Page header */}
-      <div className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border px-8 pt-6 pb-4">
-        <h1 className="font-space font-bold text-2xl mb-4">Your Feed</h1>
-        <CategoryFilter selected={category} onSelect={setCategory} />
+    <div className="fit-page">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <h1 className="fit-title">Exercise</h1>
+        <Button asChild variant="outline"><Link to="/create"><Plus className="size-4" /> Create workout</Link></Button>
       </div>
-
-      <div className="px-4 py-6 sm:px-8">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4">
-          <div>
-            <h2 className="font-space font-semibold">Push-up practice</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Try 10 reps with live camera feedback.</p>
-          </div>
-          <Button asChild className="gap-2">
-            <Link to={user ? '/try/push-up-practice' : '/login'}><Camera className="size-4" /> Try push-ups</Link>
-          </Button>
-        </div>
-        {isLoading ? (
-          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
-              <Skeleton key={i} className="w-full aspect-[3/4] rounded-2xl" />
-            ))}
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="text-center py-24">
-            <p className="text-muted-foreground font-medium">No workouts found</p>
-            <p className="text-sm text-muted-foreground/60 mt-1">Try a different category</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {filtered.map(workout => (
-              <WorkoutCard
-                key={workout.id}
-                workout={workout}
-                isLiked={likedIds.has(workout.id)}
-                isSaved={savedIds.has(workout.id)}
-                likeDelta={likeDeltas[workout.id] || 0}
-                saveDelta={saveDeltas[workout.id] || 0}
-                onLike={() => toggleLike(workout)}
-                onSave={() => toggleSave(workout)}
-              />
-            ))}
-          </div>
-        )}
+      <CategoryFilter selected={category} onSelect={setCategory} />
+      <div className="my-4 flex min-h-10 items-center justify-end">
+        {category === 'all' && items.length > 1 && <Button variant="ghost" onClick={shuffle}><Shuffle className="text-accent" /> Shuffle feed</Button>}
       </div>
+      {isError && <p role="alert" className="mb-4 text-sm text-muted-foreground">Published workouts couldn’t load. You can still open push-up practice.</p>}
+      {isLoading || (userId && (liked.isLoading || saved.isLoading)) ? (
+        <div className="grid gap-2.5 lg:grid-cols-2"><Skeleton className="h-20" /><Skeleton className="h-20" /></div>
+      ) : items.length ? (
+        <ExerciseList key={userId || 'guest'} workouts={items} userId={userId} liked={liked.data || []} saved={saved.data || []} />
+      ) : <p className="fit-panel text-sm text-muted-foreground">There are no workouts in this category yet.</p>}
     </div>
   );
 }

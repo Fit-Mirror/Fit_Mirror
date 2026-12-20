@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { entities } from '@/api/entities';
 import { useQuery } from '@tanstack/react-query';
-import { Trophy, Coins, ArrowRight, RotateCcw, Check, X, Crown, ExternalLink } from 'lucide-react';
+import { Coins, ArrowRight, RotateCcw, Check, X, Crown, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import ScoreRing from '@/components/shared/ScoreRing';
@@ -216,11 +216,11 @@ export default function AttemptResult() {
             >
               <RotateCcw className="w-4 h-4 mr-2" /> Try Again
             </Button>
-            <Link to="/" className="flex-1">
-              <Button className="w-full h-12 rounded-xl bg-primary text-primary-foreground">
+            <Button asChild className="min-w-0 flex-1 h-12 rounded-xl">
+              <Link to="/exercise">
                 More Workouts <ArrowRight className="w-4 h-4 ml-2" />
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </motion.div>
         )}
       </div>

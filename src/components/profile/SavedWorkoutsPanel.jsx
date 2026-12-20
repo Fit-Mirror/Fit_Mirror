@@ -127,7 +127,7 @@ export default function SavedWorkoutsPanel() {
           <p className="text-xs text-muted-foreground mt-1 max-w-[200px]">
             Tap the bookmark icon on any workout to save it here
           </p>
-          <Link to="/" className="mt-4 text-xs text-primary font-medium hover:underline">
+          <Link to="/exercise" className="mt-4 text-xs text-accent font-medium hover:underline">
             Browse workouts →
           </Link>
         </div>
