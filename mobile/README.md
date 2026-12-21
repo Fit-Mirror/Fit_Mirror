@@ -67,3 +67,8 @@ npx eas-cli@latest build --platform ios --profile preview
 ```
 
 EAS returns the install link for the registered devices. The `testflight` profile is available if the team uses App Store Connect. Expo Go cannot load the bundled native MediaPipe module.
+
+Signup, email code verification, and sign-in use the same Fit Mirror API as the
+website. The build defaults to the production API. Use
+`EXPO_PUBLIC_FIT_MIRROR_API_URL` to point at another API environment, and
+use a public key for the same Supabase project as that API.

@@ -57,3 +57,14 @@ Make sure you have the following installed:
 ```bash
 git clone https://github.com/kurayamidesu6/Fit_Mirror.git
 cd Fit_Mirror
+
+## Account signup
+
+The web app uses the Fit Mirror Fastify API for signup, code verification, and
+sign-in. It defaults to the production API. Set `VITE_FIT_MIRROR_API_URL` if
+you need another API environment, and allow the web origin on that backend.
+Keep the frontend and backend pointed at the same Supabase project.
+
+In Supabase Auth, keep email confirmation enabled and include
+`{{ .Token }}` in the **Confirm sign up** email template. Configure custom SMTP
+or a Send Email hook to deliver codes to users outside the project team.
