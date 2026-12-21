@@ -6,18 +6,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { createFitMirrorAuth, passwordHint, validSignupPassword, validSignupUsername, validEmailCode } from '@/lib/fitMirrorAuth';
+
+const auth = createFitMirrorAuth(supabase, import.meta.env.VITE_FIT_MIRROR_API_URL);
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function validateEmail(v) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 }
-function validatePassword(v) {
-  return v.length >= 6;
-}
-function validateUsername(v) {
-  return /^[a-zA-Z0-9_]{3,20}$/.test(v.trim());
-}
-
 // ── Step indicator ────────────────────────────────────────────────────────────
 function StepDots({ total, current }) {
   return (
@@ -56,7 +52,7 @@ function SignUpFlow({ onDone, onSwitchToLogin }) {
     },
     {
       title: 'Create a password',
-      subtitle: 'At least 6 characters.',
+      subtitle: passwordHint,
     },
     {
       title: 'Pick a username',
@@ -66,8 +62,8 @@ function SignUpFlow({ onDone, onSwitchToLogin }) {
 
   const canAdvance = () => {
     if (step === 0) return validateEmail(email);
-    if (step === 1) return validatePassword(password);
-    if (step === 2) return validateUsername(username);
+    if (step === 1) return validSignupPassword(password);
+    if (step === 2) return validSignupUsername(username);
     return false;
   };
 
@@ -84,28 +80,8 @@ function SignUpFlow({ onDone, onSwitchToLogin }) {
     // Step 2 — submit
     setIsLoading(true);
     try {
-      // 1. Create the auth account
-      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: { username: username.trim(), display_name: username.trim() },
-        },
-      });
-
-      if (signUpError) throw signUpError;
-
-      const uid = signUpData?.user?.id;
-      if (uid) {
-        // 2. Upsert profile row with username
-        await supabase.from('profiles').upsert({
-          id: uid,
-          username: username.trim(),
-          full_name: username.trim(),
-        });
-      }
-
-      onDone();
+      await auth.register({ email, password, username });
+      onDone(email.trim());
     } catch (err) {
       setError(err.message || 'Something went wrong.');
     } finally {
@@ -174,7 +150,7 @@ function SignUpFlow({ onDone, onSwitchToLogin }) {
             </div>
             {/* Strength hint */}
             <div className="flex gap-1 mt-2">
-              {[6, 8, 12].map((len) => (
+              {[8, 10, 12].map((len) => (
                 <div
                   key={len}
                   className={cn(
@@ -203,7 +179,7 @@ function SignUpFlow({ onDone, onSwitchToLogin }) {
                 className="h-11 rounded-xl pl-7"
               />
             </div>
-            {username && !validateUsername(username) && (
+            {username && !validSignupUsername(username) && (
               <p className="text-xs text-destructive mt-1.5">
                 3–20 characters, only letters, numbers, and underscores.
               </p>
@@ -248,7 +224,7 @@ function SignUpFlow({ onDone, onSwitchToLogin }) {
 }
 
 // ── Login form ────────────────────────────────────────────────────────────────
-function LoginForm({ onSwitchToSignUp }) {
+function LoginForm({ onSwitchToSignUp, onVerifyEmail }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -259,9 +235,13 @@ function LoginForm({ onSwitchToSignUp }) {
     e.preventDefault();
     setIsLoading(true);
     setError('');
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) setError(error.message);
-    setIsLoading(false);
+    try {
+      await auth.login(email, password);
+    } catch (err) {
+      setError(err.message || 'Could not sign in.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -317,6 +297,15 @@ function LoginForm({ onSwitchToSignUp }) {
         </Button>
       </form>
 
+      <button
+        type="button"
+        disabled={isLoading || !validateEmail(email)}
+        onClick={() => onVerifyEmail(email.trim())}
+        className="mt-4 text-sm font-medium text-primary hover:underline disabled:opacity-50"
+      >
+        Verify an existing signup
+      </button>
+
       <p className="text-center text-sm text-muted-foreground mt-6">
         Don't have an account?{' '}
         <button
@@ -330,24 +319,74 @@ function LoginForm({ onSwitchToSignUp }) {
   );
 }
 
-// ── Success screen ────────────────────────────────────────────────────────────
-function SuccessScreen() {
+function VerifyEmail({ email, onBack }) {
+  const [code, setCode] = useState('');
+  const [pending, setPending] = useState(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  async function act(action) {
+    setPending(action);
+    setError('');
+    setNotice('');
+    try {
+      if (action === 'verify') {
+        await auth.verifySignup(email, code);
+      } else {
+        await auth.resendSignup(email);
+        setCode('');
+        setNotice('Check your inbox and spam folder for the latest email.');
+      }
+    } catch (err) {
+      setError(err.message || 'Something went wrong. Please try again.');
+    } finally {
+      setPending(null);
+    }
+  }
+
   return (
-    <div className="w-full max-w-sm text-center">
-      <div className="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center mx-auto mb-6">
-        <Check className="w-8 h-8 text-primary" />
-      </div>
-      <h2 className="font-space font-bold text-2xl mb-2">You're all set!</h2>
-      <p className="text-muted-foreground text-sm">
-        Check your email for a confirmation link, then sign in to start training.
+    <div className="w-full max-w-sm">
+      <h2 className="font-space font-bold text-2xl mb-1">Verify your email</h2>
+      <p className="text-muted-foreground text-sm mb-8">
+        Enter the 6-digit code from the email sent to {email}.
       </p>
+      <form onSubmit={(event) => { event.preventDefault(); if (validEmailCode(code)) void act('verify'); }} className="space-y-4">
+        <Label htmlFor="signup-code">Verification code</Label>
+        <Input
+          id="signup-code"
+          type="text"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          value={code}
+          onChange={(event) => setCode(event.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+          maxLength={6}
+          autoFocus
+        />
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
+        <Button type="submit" disabled={pending !== null || !validEmailCode(code)} className="w-full h-11">
+          {pending === 'verify' ? 'Verifying…' : 'Verify and sign in'}
+        </Button>
+        <div className="flex items-center justify-between">
+          <Button type="button" variant="ghost" disabled={pending !== null} onClick={onBack}>Back to sign in</Button>
+          <Button type="button" variant="link" disabled={pending !== null} onClick={() => void act('resend')}>
+            {pending === 'resend' ? 'Sending…' : 'Resend code'}
+          </Button>
+        </div>
+      </form>
     </div>
   );
 }
 
 // ── Root component ────────────────────────────────────────────────────────────
 export default function Login() {
-  const [mode, setMode] = useState('login'); // 'login' | 'signup' | 'done'
+  const [mode, setMode] = useState('login');
+  const [verificationEmail, setVerificationEmail] = useState('');
+
+  function verifyEmail(email) {
+    setVerificationEmail(email);
+    setMode('verify');
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground flex">
@@ -388,15 +427,15 @@ export default function Login() {
         </div>
 
         {mode === 'login' && (
-          <LoginForm onSwitchToSignUp={() => setMode('signup')} />
+          <LoginForm onSwitchToSignUp={() => setMode('signup')} onVerifyEmail={verifyEmail} />
         )}
         {mode === 'signup' && (
           <SignUpFlow
-            onDone={() => setMode('done')}
+            onDone={verifyEmail}
             onSwitchToLogin={() => setMode('login')}
           />
         )}
-        {mode === 'done' && <SuccessScreen />}
+        {mode === 'verify' && <VerifyEmail email={verificationEmail} onBack={() => setMode('login')} />}
       </div>
     </div>
   );

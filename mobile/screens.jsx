@@ -8,6 +8,9 @@ import { Button, Card, Chip, Icon, Loader, Notice, Screen, WorkoutRow, colors, s
 import { BUILT_IN_WORKOUTS, DEMO_WORKOUT, EXERCISES, TEST_WORKOUTS, REWARD_ITEMS, walletBalance, workoutPractice } from './flow.mjs';
 import TrainingStatus from './TrainingStatus';
 import { publishWorkout, requireData, supabase } from './data';
+import { createFitMirrorAuth, passwordHint, validSignupPassword, validSignupUsername, validEmailCode } from '../src/lib/fitMirrorAuth';
+
+const auth = createFitMirrorAuth(supabase, process.env.EXPO_PUBLIC_FIT_MIRROR_API_URL);
 
 const FILTERS = ['All', 'Strength', 'Cardio', 'Mobility', 'HIIT', 'Yoga', 'Calisthenics', 'Coaching'];
 
@@ -284,37 +287,98 @@ export function Create({ user, finish, makeId }) {
 }
 
 export function Account({ user, back }) {
-  const [signup, setSignup] = useState(false);
+  const [mode, setMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
+  const signup = mode === 'signup';
+  const verifying = mode === 'verify';
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const canSubmit = user || (validEmail && (
+    verifying ? validEmailCode(code) : signup
+      ? validSignupUsername(name) && validSignupPassword(password)
+      : Boolean(password)
+  ));
 
-  async function submit() {
+  function switchMode(next) {
+    setMode(next);
+    setCode('');
+    setNotice(null);
+  }
+
+  async function run(action) {
     setNotice(null);
     setBusy(true);
-    try {
-      if (!supabase) throw new Error('This build is set up for preview mode only.');
-      if (user) requireData(await supabase.auth.signOut({ scope: 'local' }));
-      else if (signup) {
-        const data = requireData(await supabase.auth.signUp({ email: email.trim(), password, options: { data: { username: name.trim() } } }));
-        if (!data.session) setNotice({ message: 'Check your email to confirm the account, then sign in here.' });
-      } else requireData(await supabase.auth.signInWithPassword({ email: email.trim(), password }));
-    } catch (err) { setNotice({ message: err.message, error: true }); }
+    try { await action(); }
+    catch (err) { setNotice({ message: err.message, error: true }); }
     finally { setBusy(false); }
   }
 
+  function submit() {
+    return run(async () => {
+      if (user) requireData(await supabase.auth.signOut({ scope: 'local' }));
+      else if (verifying) {
+        await auth.verifySignup(email, code);
+        switchMode('login');
+      } else if (signup) {
+        await auth.register({ email, password, username: name });
+        setPassword('');
+        switchMode('verify');
+      } else {
+        await auth.login(email, password);
+        setPassword('');
+      }
+    });
+  }
+
+  function resend() {
+    return run(async () => {
+      await auth.resendSignup(email);
+      setCode('');
+      setNotice({ message: 'Check your inbox and spam folder for the latest email.' });
+    });
+  }
+
+  const title = user ? 'Account settings' : verifying ? 'Verify your email' : signup ? 'Create an account' : 'Sign in';
+  const submitLabel = user ? 'Sign out' : verifying ? 'Verify and sign in' : signup ? 'Create account' : 'Sign in';
+
   return (
-    <Screen title={user ? 'Account settings' : signup ? 'Create an account' : 'Sign in'} onBack={back}>
-      {user ? <Card><Text style={styles.heading}>{user.email}</Text><Text style={styles.copy}>Plan dates follow your phone’s time zone.</Text></Card> : <>
-        {signup && <TextInput accessibilityLabel="Username" placeholder="Username" placeholderTextColor={colors.muted} value={name} onChangeText={setName} autoCapitalize="none" style={styles.input} />}
-        <TextInput accessibilityLabel="Email" placeholder="Email" placeholderTextColor={colors.muted} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" style={styles.input} />
-        <TextInput accessibilityLabel="Password" placeholder="Password" placeholderTextColor={colors.muted} value={password} onChangeText={setPassword} secureTextEntry style={styles.input} />
-      </>}
+    <Screen title={title} onBack={back}>
+      {user ? (
+        <Card><Text style={styles.heading}>{user.email}</Text><Text style={styles.copy}>Plan dates follow your phone’s time zone.</Text></Card>
+      ) : verifying ? (
+        <>
+          <Text style={styles.copy}>Enter the 6-digit code from the email sent to {email.trim()}.</Text>
+          <TextInput accessibilityLabel="Verification code" placeholder="Verification code" placeholderTextColor={colors.muted}
+            keyboardType="number-pad" autoComplete="one-time-code" value={code} maxLength={6}
+            onChangeText={(value) => setCode(value.replace(/[^0-9]/g, ''))} style={styles.input} />
+        </>
+      ) : (
+        <>
+          {signup && <TextInput accessibilityLabel="Username" placeholder="Username" placeholderTextColor={colors.muted}
+            value={name} onChangeText={setName} autoCapitalize="none" maxLength={20} style={styles.input} />}
+          {signup && <Text style={styles.copy}>Username: 3–20 letters, numbers, or underscores.</Text>}
+          <TextInput accessibilityLabel="Email" placeholder="Email" placeholderTextColor={colors.muted}
+            value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" style={styles.input} />
+          <TextInput accessibilityLabel="Password" placeholder="Password" placeholderTextColor={colors.muted}
+            value={password} onChangeText={setPassword} secureTextEntry style={styles.input} />
+          {signup && <Text style={styles.copy}>{passwordHint}</Text>}
+        </>
+      )}
       {!!notice && <Notice error={notice.error}>{notice.message}</Notice>}
-      <Button label={busy ? 'Please wait…' : user ? 'Sign out' : signup ? 'Create account' : 'Sign in'} disabled={busy || (!user && (!email.trim() || !password || (signup && !name.trim())))} onPress={submit} />
-      {!user && <Button label={signup ? 'Use an existing account' : 'Create an account'} kind="quiet" onPress={() => { setSignup(!signup); setNotice(null); }} />}
+      <Button label={busy ? 'Please wait…' : submitLabel} disabled={busy || !canSubmit} onPress={submit} />
+      {!user && verifying && <Button label="Resend code" kind="quiet" disabled={busy} onPress={resend} />}
+      {!user && (
+        <Button label={signup || verifying ? 'Back to sign in' : 'Create an account'} kind="quiet" disabled={busy}
+          onPress={() => switchMode(signup || verifying ? 'login' : 'signup')} />
+      )}
+      {!user && mode === 'login' && (
+        <Button label="Verify an existing signup" kind="quiet" disabled={busy || !validEmail}
+          onPress={() => switchMode('verify')} />
+      )}
     </Screen>
   );
 }
