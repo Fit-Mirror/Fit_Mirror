@@ -12,7 +12,7 @@ export function Icon({ name, size = 20, color = colors.primary }) {
   return <Ionicons name={name} size={size} color={color} />;
 }
 
-export function Screen({ title, intro, onBack, brand = false, headerAction, children }) {
+export function Screen({ title, intro, onBack, brand = false, headerAction, hero, children }) {
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.screen}>
       {brand && <View style={styles.brandRow}>
@@ -20,6 +20,7 @@ export function Screen({ title, intro, onBack, brand = false, headerAction, chil
         <Text style={styles.eyebrow}>{new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</Text>
       </View>}
       {onBack ? <View style={styles.row}><Button label="Back" icon="chevron-back" kind="quiet" onPress={onBack} />{headerAction}</View> : null}
+      {hero}
       <View style={styles.row}>
         <Text accessibilityRole="header" style={[styles.title, { flexShrink: 1 }]}>{title}</Text>
         {!onBack && headerAction}
