@@ -27,14 +27,13 @@ import Login from '@/pages/Login';
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isAuthenticated, user } = useAuth();
   const location = useLocation();
-  const signIn = <Navigate to="/login" replace state={{ returnTo: location.pathname + location.search }} />;
 
   // Preload pose models in the background so both attempt modes start faster.
   useEffect(() => {
-    if (isLoadingAuth) return;
+    if (!isAuthenticated) return;
     import('@/lib/mediapipePose').then(m => m.warmMediaPipePose()).catch(() => {});
     import('@/lib/poseDetection').then(m => m.loadPoseDetector()).catch(() => {});
-  }, [isLoadingAuth]);
+  }, [isAuthenticated]);
 
   if (isLoadingAuth) {
     return (
@@ -44,25 +43,31 @@ const AuthenticatedApp = () => {
     );
   }
 
+  if (!isAuthenticated) {
+    if (location.pathname === '/login') return <Login />;
+    const returnTo = location.pathname.startsWith('//') ? '/' : location.pathname + location.search + location.hash;
+    return <Navigate to="/login" replace state={{ returnTo }} />;
+  }
+
   return (
     <Routes>
-      <Route path="/login" element={isAuthenticated ? <Navigate to={location.state?.returnTo || '/'} replace /> : <Login />} />
+      <Route path="/login" element={<Navigate to={location.state?.returnTo || '/'} replace />} />
       <Route element={<AppLayout />}>
         <Route path="/" element={<Home />} />
         <Route path="/exercise" element={<Feed />} />
         <Route path="/plan" element={<Plan />} />
         <Route path="/activity" element={<Activity />} />
         <Route path="/workout/:id" element={<WorkoutDetail />} />
-        <Route path="/try/push-up-practice" element={isAuthenticated ? <PushUpPractice key={user?.id} userId={user?.id} /> : signIn} />
-        <Route path="/try/:id" element={isAuthenticated ? <TryWorkout /> : signIn} />
-        <Route path="/result/:id" element={isAuthenticated ? <AttemptResult /> : signIn} />
+        <Route path="/try/push-up-practice" element={<PushUpPractice key={user.id} userId={user.id} />} />
+        <Route path="/try/:id" element={<TryWorkout />} />
+        <Route path="/result/:id" element={<AttemptResult />} />
         <Route path="/profile" element={<Profile />} />
-        <Route path="/create" element={isAuthenticated ? <CreateWorkout /> : signIn} />
+        <Route path="/create" element={<CreateWorkout />} />
         <Route path="/pro" element={<Pro />} />
-        <Route path="/challenge" element={isAuthenticated ? <Challenge /> : signIn} />
+        <Route path="/challenge" element={<Challenge />} />
         <Route path="/store" element={<Navigate to="/" replace />} />
-        <Route path="/achievements" element={isAuthenticated ? <Achievements /> : signIn} />
-        <Route path="/settings" element={isAuthenticated ? <Settings /> : signIn} />
+        <Route path="/achievements" element={<Achievements />} />
+        <Route path="/settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>

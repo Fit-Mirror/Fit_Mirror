@@ -350,7 +350,8 @@ function FitMirror({ user }) {
 function Root() {
   const { session, loading } = useAccount();
   if (loading) return <SafeAreaView style={styles.body}><Loader /></SafeAreaView>;
-  return <FitMirror key={session?.user.id || 'preview'} user={session?.user} />;
+  if (!session?.user) return <SafeAreaView style={styles.body}><Account /></SafeAreaView>;
+  return <FitMirror key={session.user.id} user={session.user} />;
 }
 
 export default function App() {

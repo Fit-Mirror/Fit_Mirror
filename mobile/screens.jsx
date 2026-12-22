@@ -7,10 +7,10 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { Button, Card, Chip, Icon, Loader, Notice, Screen, WorkoutRow, colors, styles } from './ui';
 import { BUILT_IN_WORKOUTS, DEMO_WORKOUT, EXERCISES, TEST_WORKOUTS, REWARD_ITEMS, walletBalance, workoutPractice } from './flow.mjs';
 import TrainingStatus, { TodaysWorkout } from './TrainingStatus';
-import { publishWorkout, requireData, supabase } from './data';
+import { deviceSession, publishWorkout, requireData, supabase } from './data';
 import { createFitMirrorAuth, passwordHint, validSignupPassword, validSignupUsername, validEmailCode } from '../src/lib/fitMirrorAuth';
 
-const auth = createFitMirrorAuth(supabase, process.env.EXPO_PUBLIC_FIT_MIRROR_API_URL);
+const auth = createFitMirrorAuth(supabase, process.env.EXPO_PUBLIC_FIT_MIRROR_API_URL, deviceSession);
 
 const FILTERS = ['All', 'Strength', 'Cardio', 'Mobility', 'HIIT', 'Yoga', 'Calisthenics', 'Coaching'];
 
@@ -292,6 +292,7 @@ export function Account({ user, back }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberDevice, setRememberDevice] = useState(false);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -324,14 +325,14 @@ export function Account({ user, back }) {
     return run(async () => {
       if (user) requireData(await supabase.auth.signOut({ scope: 'local' }));
       else if (verifying) {
-        await auth.verifySignup(email, code);
+        await auth.verifySignup(email, code, rememberDevice);
         switchMode('login');
       } else if (signup) {
         await auth.register({ email, password, username: name });
         setPassword('');
         switchMode('verify');
       } else {
-        await auth.login(email, password);
+        await auth.login(email, password, rememberDevice);
         setPassword('');
       }
     });
@@ -415,6 +416,13 @@ export function Account({ user, back }) {
         </>
       )}
       {!!notice && <Notice error={notice.error}>{notice.message}</Notice>}
+      {!user && !signup && (
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: rememberDevice, disabled: busy }} disabled={busy}
+          onPress={() => setRememberDevice(value => !value)} style={layout.rememberDevice}>
+          <Icon name={rememberDevice ? 'checkbox-outline' : 'square-outline'} />
+          <Text style={[styles.copy, styles.rowText]}>Keep me logged in on this device</Text>
+        </Pressable>
+      )}
       <Button label={busy ? 'Please wait…' : submitLabel} disabled={busy || !canSubmit} onPress={submit} />
       {!user && verifying && (
         <>
@@ -446,6 +454,7 @@ const layout = StyleSheet.create({
   authPasswordRow: { position: 'relative' },
   authPassword: { paddingRight: 55 },
   authPasswordToggle: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 48, alignItems: 'center', justifyContent: 'center' },
+  rememberDevice: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 9 },
   codeEntry: { position: 'relative' },
   codeSlots: { flexDirection: 'row', gap: 8 },
   codeSlot: { flex: 1, height: 48, borderWidth: 1, borderColor: colors.border, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },

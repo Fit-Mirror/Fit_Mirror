@@ -7,7 +7,7 @@ export const validSignupPassword = (value) => (
 export const validSignupUsername = (value) => /^[a-zA-Z0-9_]{3,20}$/.test(value.trim());
 export const validEmailCode = (value) => /^[0-9]{6}$/.test(value);
 
-export function createFitMirrorAuth(supabase, apiUrl = defaultApiUrl) {
+export function createFitMirrorAuth(supabase, apiUrl = defaultApiUrl, deviceSession) {
   const base = apiUrl.replace(/\/+$/, '');
 
   async function request(route, body) {
@@ -31,14 +31,15 @@ export function createFitMirrorAuth(supabase, apiUrl = defaultApiUrl) {
     return supabase;
   }
 
-  async function setSession(tokens) {
+  async function setSession(tokens, rememberDevice) {
     if (!tokens?.access_token || !tokens?.refresh_token) {
       throw new Error('Fit Mirror did not return a sign-in session.');
     }
-    const { error } = await requireClient().auth.setSession({
+    const save = () => requireClient().auth.setSession({
       access_token: tokens.access_token,
       refresh_token: tokens.refresh_token,
     });
+    const { error } = await deviceSession.establishSession(rememberDevice, save);
     if (error) throw error;
   }
 
@@ -48,14 +49,14 @@ export function createFitMirrorAuth(supabase, apiUrl = defaultApiUrl) {
       const result = await request('register', { email: email.trim(), password, username: username.trim() });
       if (result?.otp_required !== true) throw new Error('Fit Mirror did not request a verification code.');
     },
-    async verifySignup(email, code) {
+    async verifySignup(email, code, rememberDevice = false) {
       requireClient();
       if (!validEmailCode(code)) throw new Error('Enter the six-digit verification code.');
-      await setSession(await request('verify-otp', { email: email.trim(), code, type: 'register' }));
+      await setSession(await request('verify-otp', { email: email.trim(), code, type: 'register' }), rememberDevice);
     },
-    async login(email, password) {
+    async login(email, password, rememberDevice = false) {
       requireClient();
-      await setSession(await request('login', { email: email.trim(), password }));
+      await setSession(await request('login', { email: email.trim(), password }), rememberDevice);
     },
     async resendSignup(email) {
       const { error } = await requireClient().auth.resend({ type: 'signup', email: email.trim().toLowerCase() });

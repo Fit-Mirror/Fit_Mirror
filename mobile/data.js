@@ -5,10 +5,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, processLock } from '@supabase/supabase-js';
 import Constants from 'expo-constants';
 import { Directory, File, Paths } from 'expo-file-system';
+import { createDeviceSessionStorage } from '../src/lib/deviceSessionStorage';
 
 const { supabaseUrl, supabaseKey } = Constants.expoConfig?.extra || {};
-export const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey, {
-  auth: { storage: AsyncStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false, lock: processLock },
+export const deviceSession = supabaseUrl && supabaseKey ? createDeviceSessionStorage(supabaseUrl, AsyncStorage) : null;
+export const supabase = deviceSession ? createClient(supabaseUrl, supabaseKey, {
+  auth: { ...deviceSession.options, autoRefreshToken: true, detectSessionInUrl: false, lock: processLock },
 }) : null;
 
 export function useAccount() {

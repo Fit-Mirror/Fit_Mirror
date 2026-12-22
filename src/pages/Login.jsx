@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { supabase } from '@/api/supabaseClient';
+import { deviceSession, supabase } from '@/api/supabaseClient';
 import { Eye, EyeOff } from 'lucide-react';
 import logo from '../../mobile/assets/icon.png';
 import sunset from '../../mobile/assets/auth-sunset.jpg';
@@ -9,7 +9,14 @@ import { Label } from '@/components/ui/label';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { createFitMirrorAuth, passwordHint, validSignupPassword, validSignupUsername, validEmailCode } from '@/lib/fitMirrorAuth';
 
-const auth = createFitMirrorAuth(supabase, import.meta.env.VITE_FIT_MIRROR_API_URL);
+const auth = createFitMirrorAuth(supabase, import.meta.env.VITE_FIT_MIRROR_API_URL, deviceSession);
+
+function RememberDevice({ checked, onChange, disabled }) {
+  return <label className="flex min-h-10 items-center gap-2 text-sm text-muted-foreground">
+    <input type="checkbox" checked={checked} disabled={disabled} onChange={event => onChange(event.target.checked)} className="size-4 accent-primary" />
+    Keep me logged in on this device
+  </label>;
+}
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function validateEmail(v) {
@@ -72,7 +79,7 @@ function SignUpFlow({ initialEmail, onDone, onSwitchToLogin }) {
 }
 
 // ── Login form ────────────────────────────────────────────────────────────────
-function LoginForm({ initialEmail, onSwitchToSignUp, onVerifyEmail }) {
+function LoginForm({ initialEmail, onSwitchToSignUp, onVerifyEmail, rememberDevice, onRememberDevice }) {
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -84,7 +91,7 @@ function LoginForm({ initialEmail, onSwitchToSignUp, onVerifyEmail }) {
     setIsLoading(true);
     setError('');
     try {
-      await auth.login(email, password);
+      await auth.login(email, password, rememberDevice);
     } catch (err) {
       setError(err.message || 'Could not sign in.');
     } finally {
@@ -146,6 +153,7 @@ function LoginForm({ initialEmail, onSwitchToSignUp, onVerifyEmail }) {
           </p>
         )}
 
+        <RememberDevice checked={rememberDevice} onChange={onRememberDevice} disabled={isLoading} />
         <Button
           type="submit"
           disabled={isLoading}
@@ -168,7 +176,7 @@ function LoginForm({ initialEmail, onSwitchToSignUp, onVerifyEmail }) {
   );
 }
 
-function VerifyEmail({ email, onBack, onChangeEmail }) {
+function VerifyEmail({ email, onBack, onChangeEmail, rememberDevice, onRememberDevice }) {
   const [code, setCode] = useState('');
   const [pending, setPending] = useState(null);
   const [error, setError] = useState('');
@@ -181,7 +189,7 @@ function VerifyEmail({ email, onBack, onChangeEmail }) {
     setNotice('');
     try {
       if (action === 'verify') {
-        await auth.verifySignup(email, code);
+        await auth.verifySignup(email, code, rememberDevice);
       } else {
         await auth.resendSignup(email);
         setCode('');
@@ -222,6 +230,7 @@ function VerifyEmail({ email, onBack, onChangeEmail }) {
         </InputOTP>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
+        <RememberDevice checked={rememberDevice} onChange={onRememberDevice} disabled={pending !== null} />
         <Button type="submit" disabled={pending !== null || !validEmailCode(code)} className="w-full h-11">
           {pending === 'verify' ? 'Verifying…' : 'Verify and sign in'}
         </Button>
@@ -241,6 +250,7 @@ function VerifyEmail({ email, onBack, onChangeEmail }) {
 export default function Login() {
   const [mode, setMode] = useState('login');
   const [verificationEmail, setVerificationEmail] = useState('');
+  const [rememberDevice, setRememberDevice] = useState(false);
 
   function verifyEmail(email) {
     setVerificationEmail(email);
@@ -266,7 +276,8 @@ export default function Login() {
         </header>
         <div className="flex items-center justify-center p-5 sm:p-10 lg:p-14">
           {mode === 'login' && (
-            <LoginForm initialEmail={verificationEmail} onSwitchToSignUp={signUp} onVerifyEmail={verifyEmail} />
+            <LoginForm initialEmail={verificationEmail} onSwitchToSignUp={signUp} onVerifyEmail={verifyEmail}
+              rememberDevice={rememberDevice} onRememberDevice={setRememberDevice} />
           )}
           {mode === 'signup' && (
             <SignUpFlow initialEmail={verificationEmail} onDone={verifyEmail} onSwitchToLogin={() => setMode('login')} />
@@ -276,6 +287,8 @@ export default function Login() {
               email={verificationEmail}
               onBack={() => setMode('login')}
               onChangeEmail={() => setMode('signup')}
+              rememberDevice={rememberDevice}
+              onRememberDevice={setRememberDevice}
             />
           )}
         </div>
