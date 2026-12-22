@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, ImageBackground, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { File } from 'expo-file-system';
@@ -290,6 +290,7 @@ export function Account({ user, back }) {
   const [mode, setMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -307,6 +308,7 @@ export function Account({ user, back }) {
     setMode(next);
     setCode('');
     setNotice(null);
+    setShowPassword(false);
   }
 
   async function run(action) {
@@ -342,11 +344,21 @@ export function Account({ user, back }) {
     });
   }
 
-  const title = user ? 'Account settings' : verifying ? 'Verify your email' : signup ? 'Create an account' : 'Sign in';
+  const title = user ? 'Account settings' : verifying ? 'Verify your email' : signup ? 'Create an account' : 'Welcome back';
   const submitLabel = user ? 'Sign out' : verifying ? 'Verify and sign in' : signup ? 'Send verification code' : 'Sign in';
+  const authHero = !user && (
+    <ImageBackground source={require('./assets/auth-sunset.jpg')} style={layout.authHero}>
+      <View style={layout.authShade} pointerEvents="none" />
+      <View style={layout.authBrand}>
+        <Image source={require('./assets/icon.png')} style={styles.brandIcon} />
+        <Text style={layout.authBrandName}>Fit Mirror</Text>
+      </View>
+      <Text style={layout.authTagline}>Find your form.</Text>
+    </ImageBackground>
+  );
 
   return (
-    <Screen title={title} onBack={back}>
+    <Screen title={title} onBack={back} hero={authHero}>
       {user ? (
         <Card><Text style={styles.heading}>{user.email}</Text><Text style={styles.copy}>Plan dates follow your phone’s time zone.</Text></Card>
       ) : verifying ? (
@@ -374,14 +386,31 @@ export function Account({ user, back }) {
         </>
       ) : (
         <>
-          {signup && <TextInput accessibilityLabel="Username" placeholder="Username" placeholderTextColor={colors.muted}
-            value={name} onChangeText={setName} autoCapitalize="none" maxLength={20} style={styles.input} />}
-          {signup && <Text style={styles.copy}>Username: 3–20 letters, numbers, or underscores.</Text>}
-          <TextInput accessibilityLabel="Email" placeholder="Email" placeholderTextColor={colors.muted}
-            value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" style={styles.input} />
-          <TextInput accessibilityLabel="Password" placeholder="Password" placeholderTextColor={colors.muted}
-            value={password} onChangeText={setPassword} secureTextEntry style={styles.input} />
-          {signup && <Text style={styles.copy}>{passwordHint}</Text>}
+          {signup && (
+            <View style={layout.authField}>
+              <Text style={layout.authLabel}>Username</Text>
+              <TextInput accessibilityLabel="Username" placeholder="fit_legend" placeholderTextColor={colors.muted}
+                value={name} onChangeText={setName} autoCapitalize="none" autoComplete="username" maxLength={20} style={[styles.input, layout.authInput]} />
+              <Text style={styles.copy}>3–20 letters, numbers, or underscores.</Text>
+            </View>
+          )}
+          <View style={layout.authField}>
+            <Text style={layout.authLabel}>Email</Text>
+            <TextInput accessibilityLabel="Email" placeholder="you@example.com" placeholderTextColor={colors.muted}
+              value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" style={[styles.input, layout.authInput]} />
+          </View>
+          <View style={layout.authField}>
+            <Text style={layout.authLabel}>Password</Text>
+            <View style={layout.authPasswordRow}>
+              <TextInput accessibilityLabel="Password" placeholder="Enter your password" placeholderTextColor={colors.muted}
+                value={password} onChangeText={setPassword} autoCapitalize="none" autoComplete={signup ? 'new-password' : 'current-password'} secureTextEntry={!showPassword}
+                style={[styles.input, layout.authInput, layout.authPassword]} />
+              <Pressable accessibilityRole="button" accessibilityLabel={showPassword ? 'Hide password' : 'Show password'} onPress={() => setShowPassword((visible) => !visible)} style={layout.authPasswordToggle}>
+                <Icon name={showPassword ? 'eye-off-outline' : 'eye-outline'} color={colors.muted} />
+              </Pressable>
+            </View>
+            {signup && <Text style={styles.copy}>{passwordHint}</Text>}
+          </View>
         </>
       )}
       {!!notice && <Notice error={notice.error}>{notice.message}</Notice>}
@@ -405,6 +434,17 @@ export function Account({ user, back }) {
 }
 
 const layout = StyleSheet.create({
+  authHero: { minHeight: 205, overflow: 'hidden', borderRadius: 18, backgroundColor: '#683021', padding: 16, justifyContent: 'space-between' },
+  authShade: { ...StyleSheet.absoluteFillObject, backgroundColor: '#2F151A38' },
+  authBrand: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'flex-start', padding: 5, paddingRight: 12, borderRadius: 14, backgroundColor: '#24141CA6' },
+  authBrandName: { color: colors.light, fontSize: 16, fontWeight: '800' },
+  authTagline: { alignSelf: 'flex-start', color: colors.light, fontSize: 24, fontWeight: '800', textShadowColor: '#28141A', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 },
+  authField: { gap: 5 },
+  authLabel: { color: colors.light, fontSize: 13, fontWeight: '700' },
+  authInput: { backgroundColor: '#2C2637' },
+  authPasswordRow: { position: 'relative' },
+  authPassword: { paddingRight: 55 },
+  authPasswordToggle: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 48, alignItems: 'center', justifyContent: 'center' },
   codeEntry: { position: 'relative' },
   codeSlots: { flexDirection: 'row', gap: 8 },
   codeSlot: { flex: 1, height: 48, borderWidth: 1, borderColor: colors.border, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },

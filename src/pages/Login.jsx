@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { supabase } from '@/api/supabaseClient';
 import { Eye, EyeOff } from 'lucide-react';
 import logo from '../../mobile/assets/icon.png';
+import sunset from '../../mobile/assets/auth-sunset.jpg';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -39,20 +40,26 @@ function SignUpFlow({ initialEmail, onDone, onSwitchToLogin }) {
 
   return (
     <div className="w-full max-w-sm">
-      <h2 className="font-space font-bold text-2xl mb-1">Create your account</h2>
+      <h2 className="font-space text-3xl font-bold tracking-tight sm:text-4xl">Create an account</h2>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Already have an account?{' '}
+        <button type="button" disabled={isLoading} onClick={onSwitchToLogin} className="text-accent underline underline-offset-4 disabled:opacity-50">
+          Sign in
+        </button>
+      </p>
       <form onSubmit={submit} className="mt-6 space-y-4">
         <div>
           <Label htmlFor="signup-username" className="mb-1.5 block">Username</Label>
-          <Input id="signup-username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} maxLength={20} required aria-describedby="signup-username-hint" />
+          <Input id="signup-username" autoComplete="username" placeholder="fit_legend" value={username} onChange={(event) => setUsername(event.target.value)} maxLength={20} required aria-describedby="signup-username-hint" className="h-11 rounded-lg" />
           <p id="signup-username-hint" className="mt-1.5 text-xs text-muted-foreground">3–20 letters, numbers, or underscores.</p>
         </div>
         <div>
           <Label htmlFor="signup-email" className="mb-1.5 block">Email</Label>
-          <Input id="signup-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+          <Input id="signup-email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} required className="h-11 rounded-lg" />
         </div>
         <div>
           <Label htmlFor="signup-password" className="mb-1.5 block">Password</Label>
-          <Input id="signup-password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required aria-describedby="signup-password-hint" />
+          <Input id="signup-password" type="password" autoComplete="new-password" placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required aria-describedby="signup-password-hint" className="h-11 rounded-lg" />
           <p id="signup-password-hint" className="mt-1.5 text-xs text-muted-foreground">{passwordHint}</p>
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -60,9 +67,6 @@ function SignUpFlow({ initialEmail, onDone, onSwitchToLogin }) {
           {isLoading ? 'Sending…' : 'Send verification code'}
         </Button>
       </form>
-      <Button type="button" variant="link" disabled={isLoading} onClick={onSwitchToLogin} className="mt-3 px-0">
-        Back to sign in
-      </Button>
     </div>
   );
 }
@@ -90,8 +94,13 @@ function LoginForm({ initialEmail, onSwitchToSignUp, onVerifyEmail }) {
 
   return (
     <div className="w-full max-w-sm">
-      <h2 className="font-space font-bold text-2xl mb-1">Welcome back</h2>
-      <p className="text-muted-foreground text-sm mb-8">Sign in to continue.</p>
+      <h2 className="font-space text-3xl font-bold tracking-tight sm:text-4xl">Welcome back</h2>
+      <p className="mb-6 mt-2 text-sm text-muted-foreground">
+        New to Fit Mirror?{' '}
+        <button type="button" disabled={isLoading} onClick={() => onSwitchToSignUp(email.trim())} className="text-accent underline underline-offset-4 disabled:opacity-50">
+          Create an account
+        </button>
+      </p>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
@@ -150,22 +159,11 @@ function LoginForm({ initialEmail, onSwitchToSignUp, onVerifyEmail }) {
         type="button"
         disabled={isLoading || !validateEmail(email)}
         onClick={() => onVerifyEmail(email.trim())}
-        className="mt-4 text-sm font-medium text-primary hover:underline disabled:opacity-50"
+        className="mt-4 text-sm font-medium text-accent underline underline-offset-4 disabled:opacity-50"
       >
         Verify an existing signup
       </button>
 
-      <p className="text-center text-sm text-muted-foreground mt-6">
-        Don't have an account?{' '}
-        <button
-          type="button"
-          disabled={isLoading}
-          onClick={() => onSwitchToSignUp(email.trim())}
-          className="text-primary font-medium hover:underline"
-        >
-          Sign up
-        </button>
-      </p>
     </div>
   );
 }
@@ -198,8 +196,8 @@ function VerifyEmail({ email, onBack, onChangeEmail }) {
 
   return (
     <div className="w-full max-w-sm">
-      <h2 className="font-space font-bold text-2xl mb-1">Verify your email</h2>
-      <p className="text-muted-foreground text-sm mb-8">
+      <h2 className="font-space text-3xl font-bold tracking-tight sm:text-4xl">Verify your email</h2>
+      <p className="mb-6 mt-2 break-words text-sm text-muted-foreground">
         Enter the 6-digit code from the email sent to {email}.
       </p>
       <form onSubmit={(event) => { event.preventDefault(); if (validEmailCode(code)) void act('verify'); }} className="space-y-4">
@@ -255,13 +253,18 @@ export default function Login() {
   }
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-primary/10 via-background to-background text-foreground">
-      <div className="mx-auto grid min-h-screen max-w-5xl items-center gap-8 px-6 py-10 md:grid-cols-2 md:gap-16">
-        <div className="flex items-center gap-3">
-          <img src={logo} alt="" className="h-12 w-12 rounded-xl object-contain md:h-20 md:w-20" />
-          <h1 className="font-space text-2xl font-bold tracking-tight md:text-5xl">Fit Mirror</h1>
-        </div>
-        <div className="flex justify-center rounded-3xl border border-border bg-card p-5 shadow-xl sm:p-9">
+    <main className="mx-auto grid min-h-dvh max-w-[1240px] items-center px-3 py-3 text-foreground sm:px-6 sm:py-8">
+      <div className="grid overflow-hidden rounded-3xl border border-border bg-card shadow-2xl md:min-h-[680px] md:grid-cols-2">
+        <header className="relative isolate flex min-h-[220px] flex-col justify-between overflow-hidden bg-[#683021] p-5 md:p-8">
+          <img src={sunset} alt="" fetchPriority="high" className="absolute inset-0 -z-20 h-full w-full object-cover object-[center_47%]" />
+          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#2f151acc,transparent_35%,transparent_56%,#230f1acc)]" />
+          <div className="flex items-center gap-3">
+            <img src={logo} alt="" className="h-9 w-9 rounded-lg" />
+            <h1 className="font-space text-xl font-bold tracking-tight">Fit Mirror</h1>
+          </div>
+          <p className="font-space text-2xl font-semibold tracking-tight md:max-w-[9ch] md:text-6xl md:leading-none">Find your form.</p>
+        </header>
+        <div className="flex items-center justify-center p-5 sm:p-10 lg:p-14">
           {mode === 'login' && (
             <LoginForm initialEmail={verificationEmail} onSwitchToSignUp={signUp} onVerifyEmail={verifyEmail} />
           )}
