@@ -1,0 +1,68 @@
+name: Fit Mirror CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Fit Mirror app checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: node --test 'src/lib/*.test.*' 'mobile/*.test.mjs'
+      - run: npm run build
+      - name: Bundle the iOS app
+        working-directory: mobile
+        run: |
+          npm ci
+          npm exec -- expo export --platform ios --output-dir "$RUNNER_TEMP/fit-mirror-ios"
+
+  supabase-cli:
+    name: Supabase CLI smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SUPABASE_CLI_VERSION: '2.90.0'
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Verify the CLI and create a local migration
+        run: |
+          test "$(supabase --version)" = "$SUPABASE_CLI_VERSION"
+          workdir=$(mktemp -d)
+          cd "$workdir"
+          supabase init
+          test -s supabase/config.toml
+          supabase migration new ci_smoke
+          test -f supabase/migrations/*_ci_smoke.sql
