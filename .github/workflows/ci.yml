@@ -66,3 +66,7 @@ jobs:
           test -s supabase/config.toml
           supabase migration new ci_smoke
           test -f supabase/migrations/*_ci_smoke.sql
+      - name: Fail intentionally for the merge gate test
+        run: |
+          echo 'Intentional failure for the required-check test pull request.'
+          exit 1
