@@ -1,40 +1,38 @@
-import { Link } from 'react-router-dom';
-import { ShoppingBag, Coins, ArrowLeft } from 'lucide-react';
+import { Dumbbell, Salad, ShoppingBag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { REWARD_ITEMS } from '../../mobile/flow.mjs';
+
+const rewardIcons = { gym: Dumbbell, equipment: ShoppingBag, meal: Salad };
 
 export default function Store() {
   return (
-    <div className="min-h-screen">
-      <div className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border px-8 py-4">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-chart-3/10 flex items-center justify-center">
-            <ShoppingBag className="w-5 h-5 text-chart-3" />
-          </div>
-          <div>
-            <h1 className="font-space font-bold text-2xl">Store Paused</h1>
-            <p className="text-sm text-muted-foreground">Crypto trading and FIT purchases are temporarily disabled.</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="px-8 py-10 max-w-3xl mx-auto">
-        <div className="border border-border bg-card rounded-2xl p-8 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-chart-3/10 flex items-center justify-center mx-auto mb-5">
-            <Coins className="w-8 h-8 text-chart-3" />
-          </div>
-          <h2 className="font-space font-bold text-2xl mb-3">FIT coin marketplace is on hold</h2>
-          <p className="text-sm text-muted-foreground leading-relaxed max-w-xl mx-auto">
-            This section will come back once the FIT coin key, purchase flow, and crypto exchange logic are available again.
-          </p>
-
-          <Link to="/">
-            <Button className="mt-6 h-11 px-6 rounded-xl">
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Back to workouts
-            </Button>
-          </Link>
-        </div>
-      </div>
+    <div className="fit-page">
+      <h1 className="fit-title">Store</h1>
+      <p className="mb-6 mt-2 text-sm text-muted-foreground">Preview rewards you could redeem with FIT.</p>
+      <ul className="grid gap-3 sm:grid-cols-3">
+        {REWARD_ITEMS.map(item => {
+          const Icon = rewardIcons[item.id] || ShoppingBag;
+          return (
+            <li key={item.id}>
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button variant="outline" className="min-h-12 w-full justify-start gap-3">
+                    <Icon className="size-5 shrink-0 text-accent" aria-hidden="true" />
+                    {item.name}
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>{item.name}</DialogTitle>
+                    <DialogDescription>This is a preview of a future reward.</DialogDescription>
+                  </DialogHeader>
+                </DialogContent>
+              </Dialog>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

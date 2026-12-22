@@ -19,6 +19,7 @@ import AttemptResult from '@/pages/AttemptResult';
 import Profile from '@/pages/Profile';
 import CreateWorkout from '@/pages/CreateWorkout';
 import Pro from '@/pages/Pro';
+import Store from '@/pages/Store';
 import Challenge from '@/pages/Challenge';
 import Achievements from '@/pages/Achievements';
 import Settings from '@/pages/Settings';
@@ -65,7 +66,7 @@ const AuthenticatedApp = () => {
         <Route path="/create" element={<CreateWorkout />} />
         <Route path="/pro" element={<Pro />} />
         <Route path="/challenge" element={<Challenge />} />
-        <Route path="/store" element={<Navigate to="/" replace />} />
+        <Route path="/store" element={<Store />} />
         <Route path="/achievements" element={<Achievements />} />
         <Route path="/settings" element={<Settings />} />
       </Route>

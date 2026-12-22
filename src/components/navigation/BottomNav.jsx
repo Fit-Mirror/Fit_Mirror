@@ -1,5 +1,5 @@
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Activity, CalendarDays, Dumbbell, House, UserRound } from 'lucide-react';
+import { CalendarDays, Dumbbell, House, ShoppingBag, UserRound } from 'lucide-react';
 import NotificationBell from '@/components/shared/NotificationBell';
 import logo from '../../../mobile/assets/icon.png';
 
@@ -7,7 +7,7 @@ const TABS = [
   { path: '/', label: 'Home', Icon: House },
   { path: '/exercise', label: 'Exercise', Icon: Dumbbell },
   { path: '/plan', label: 'Plan', Icon: CalendarDays },
-  { path: '/activity', label: 'Activity', Icon: Activity },
+  { path: '/store', label: 'Store', Icon: ShoppingBag },
   { path: '/profile', label: 'Profile', Icon: UserRound },
 ];
 
@@ -23,8 +23,7 @@ export default function BottomNav() {
         <nav aria-label="Main navigation" className="fit-nav">
           {TABS.map(({ path, label, Icon }) => {
             const parent = (path === '/exercise' && pathname.startsWith('/workout/'))
-              || (path === '/activity' && ['/challenge', '/achievements'].includes(pathname))
-              || (path === '/profile' && ['/settings', '/pro', '/login'].includes(pathname));
+              || (path === '/profile' && ['/settings', '/pro', '/login', '/activity', '/challenge', '/achievements'].includes(pathname));
             return (
               <NavLink key={path} to={path} end={path === '/'} className="fit-nav-link" data-parent={parent || undefined}>
                 <span className="fit-nav-icon"><Icon size={19} aria-hidden="true" /></span>

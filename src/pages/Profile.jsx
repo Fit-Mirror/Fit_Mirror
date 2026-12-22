@@ -1,4 +1,4 @@
-import { Bookmark, ChevronRight, Coins, Download, LogOut, Settings, Trophy, UserRound, Zap } from 'lucide-react';
+import { Activity, Bookmark, ChevronRight, Coins, Download, LogOut, Settings, Trophy, UserRound, Zap } from 'lucide-react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { useWallet } from '@/lib/WalletContext';
@@ -13,6 +13,7 @@ import TransactionFeed from '@/components/wallet/TransactionFeed';
 
 const LINKS = [
   ['Saved workouts', Bookmark, '/profile?tab=saved'],
+  ['Workout history', Activity, '/activity'],
   ['Downloads', Download, '/profile?tab=downloads'],
   ['FIT wallet', Coins, '/profile?tab=wallet'],
   ['Achievements', Trophy, '/achievements'],
