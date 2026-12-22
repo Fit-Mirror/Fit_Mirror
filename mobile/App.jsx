@@ -3,13 +3,13 @@ import { Alert, BackHandler, Pressable, StatusBar, StyleSheet, Text, View } from
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { File } from 'expo-file-system';
-import PushUpPractice, { localPracticeDay, practiceStorageKey } from './PushUpPractice';
+import PushUpPractice, { practiceStorageKey } from './PushUpPractice';
 import TimedTestPractice from './TimedTestPractice';
 import VideoPractice from './VideoPractice';
 import { TrainingSummary } from './TrainingStatus';
-import { Account, Create, Feed, Library, Profile, Result, Wallet, Workout } from './screens';
+import { Account, Create, Feed, Library, Profile, Result, Store, Wallet, Workout } from './screens';
 import Plan from './Plan';
-import { Button, Card, Icon, Loader, Screen, WorkoutRow, colors, styles } from './ui';
+import { Button, Card, Icon, Loader, Screen, ScreenBackContext, WorkoutRow, colors, styles } from './ui';
 import { downloadMedia, loadEngagement, loadFeed, supabase, updateEngagement, useAccount } from './data';
 import { BUILT_IN_WORKOUTS, DEMO_WORKOUT, TEST_WORKOUTS, PUSH_UP_SETS, emptyFlow, localDate, plannedWorkouts, recordCompletion, walletBalance } from './flow.mjs';
 import { sharedWorkout, useTrainingSync } from './useTrainingSync';
@@ -18,7 +18,7 @@ const TABS = [
   { key: 'home', label: 'Home', icon: 'home-outline' },
   { key: 'exercise', label: 'Exercise', icon: 'fitness-outline' },
   { key: 'plan', label: 'Plan', icon: 'calendar-outline' },
-  { key: 'activity', label: 'Activity', icon: 'pulse-outline' },
+  { key: 'store', label: 'Store', icon: 'storefront-outline' },
   { key: 'profile', label: 'Profile', icon: 'person-outline' },
 ];
 
@@ -61,27 +61,16 @@ function FitMirror({ user }) {
   const owner = user?.id || 'preview';
   const demo = !user;
   const { state: localState, update } = useFlowState(owner);
-  const [tab, setTab] = useState('home');
+  const [routes, setRoutes] = useState([{ tab: 'home', page: null }]);
+  const { tab, page } = routes.at(-1);
+  const canGoBack = routes.length > 1;
   const { state, notice: syncNotice, changePlan } = useTrainingSync(localState, update, tab);
-  const [stack, setStack] = useState([]);
   const [online, setOnline] = useState([]);
   const [loadingFeed, setLoadingFeed] = useState(Boolean(supabase));
   const [feedError, setFeedError] = useState('');
   const [accountEngagement, setAccountEngagement] = useState(null);
-  const [inProgress, setInProgress] = useState(false);
   const fetchedEngagement = useRef(false);
   const currentAttempt = useRef(null);
-  const page = stack.at(-1);
-
-  useEffect(() => {
-    if (tab !== 'activity' || page) return;
-    let active = true;
-    AsyncStorage.getItem(practiceStorageKey(owner, DEMO_WORKOUT.id)).then(raw => {
-      const progress = JSON.parse(raw);
-      if (active) setInProgress(Boolean(progress?.day === localPracticeDay() && progress.sets < PUSH_UP_SETS && (progress.sets || progress.reps)));
-    }).catch(() => { if (active) setInProgress(false); });
-    return () => { active = false; };
-  }, [owner, page, tab]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -115,16 +104,27 @@ function FitMirror({ user }) {
     setAccountEngagement(null);
   }, [accountEngagement, loadingFeed, online, update]);
 
-  const back = useCallback(() => setStack(previous => previous.slice(0, -1)), []);
+  const back = useCallback(() => {
+    setRoutes(previous => previous.length > 1 ? previous.slice(0, -1) : previous);
+  }, []);
   useEffect(() => {
-    if (!page) return;
+    if (!canGoBack) return;
     const handler = BackHandler.addEventListener('hardwareBackPress', () => { back(); return true; });
     return () => handler.remove();
-  }, [back, page]);
+  }, [back, canGoBack]);
 
-  const go = next => setStack(previous => [...previous, next]);
+  const select = (nextTab, nextPage = null) => setRoutes(previous => {
+    const current = previous.at(-1);
+    if (current.tab === nextTab && !current.page && !nextPage) return previous;
+    return [...previous, { tab: nextTab, page: nextPage }];
+  });
+  const go = next => select(tab, next);
   const open = workout => go({ name: 'workout', workout });
-  const select = (next, child) => { setTab(next); setStack(child ? [{ name: child }] : []); };
+
+  function showPracticeResult(attempt) {
+    if (!attempt) return;
+    setRoutes(previous => [...previous.slice(0, -1), { tab, page: { name: 'result', attempt } }]);
+  }
 
   async function save(workout) {
     const enabled = !state.saved[workout.id];
@@ -192,23 +192,20 @@ function FitMirror({ user }) {
   function finish(post) {
     if (demo) update(model => ({ ...model, posts: [post, ...model.posts] }));
     else setOnline(rows => [post, ...rows]);
-    select('exercise');
-    open(post);
+    select('exercise', { name: 'workout', workout: post });
   }
 
   if (!state) return <SafeAreaView style={styles.body}><Loader /></SafeAreaView>;
 
   if (page?.name === 'practice' && page.practice === 'timed') {
     return <SafeAreaView style={styles.body}><TimedTestPractice key={page.workout.id} workout={page.workout} onBack={back} onComplete={() => {
-      const attempt = complete(page.workout, 'preview');
-      if (attempt) setStack(previous => [...previous.slice(0, -1), { name: 'result', attempt }]);
+      showPracticeResult(complete(page.workout, 'preview'));
     }} /></SafeAreaView>;
   }
 
   if (page?.name === 'practice' && page.practice === 'video') {
     return <SafeAreaView style={styles.body}><VideoPractice key={page.workout.id} workout={page.workout} uri={page.uri} onBack={back} onComplete={() => {
-      const attempt = complete(page.workout, 'camera');
-      if (attempt) setStack(previous => [...previous.slice(0, -1), { name: 'result', attempt }]);
+      showPracticeResult(complete(page.workout, 'camera'));
     }} /></SafeAreaView>;
   }
 
@@ -230,14 +227,14 @@ function FitMirror({ user }) {
       schedule={() => go({ name: 'schedule-workout', workout })} download={download}
       start={(practice, uri) => start(workout, practice, uri)} preview={() => showCompletion(workout, 'preview')} log={() => showCompletion(workout, 'manual')} tip={tip} />;
   } else if (page?.name === 'result') {
-    content = <Result attempt={page.attempt} back={back} showPlan={() => select('plan')} showWallet={() => select('profile', 'wallet')}
-      showProgress={() => select('profile', page.attempt.mode === 'preview' ? 'test-progress' : undefined)} />;
+    content = <Result attempt={page.attempt} back={back} showPlan={() => select('plan')} showWallet={() => select('profile', { name: 'wallet' })}
+      showProgress={() => select('profile', page.attempt.mode === 'preview' ? { name: 'test-progress' } : null)} />;
   } else if (page?.name === 'test-progress') {
     content = <Profile user={user} state={state} go={name => go({ name })} open={open} openPlan={() => select('plan')} initialSimulated />;
   } else if (page?.name === 'account') {
     content = <Account user={user} back={back} />;
   } else if (page?.name === 'wallet') {
-    content = <Wallet state={state} demo={demo} back={back} />;
+    content = <Wallet state={state} demo={demo} back={back} openStore={() => select('store')} />;
   } else if (page?.name === 'achievements') {
     const goals = [
       ['First session', state.attempts.length, 1],
@@ -270,29 +267,8 @@ function FitMirror({ user }) {
     content = <Create user={user} finish={finish} makeId={makeId} />;
   } else if (tab === 'profile') {
     content = <Profile user={user} state={state} go={name => go({ name })} open={open} openPlan={() => select('plan')} />;
-  } else if (tab === 'activity') {
-    const realAttempts = state.attempts.filter(attempt => attempt.mode !== 'preview');
-    const groups = new Map();
-    for (const workout of Object.values(state.saved)) {
-      const label = workout.exercise_label || workout.title;
-      if (!groups.has(label)) groups.set(label, []);
-      groups.get(label).push(workout);
-    }
-    content = <Screen title="Activity" intro={`${new Set(realAttempts.map(attempt => attempt.day)).size} active days · ${realAttempts.length} workouts logged`}>
-      <Button label="Achievements" icon="medal-outline" onPress={() => go({ name: 'achievements' })} />
-      <Button label="Workout history" icon="pulse-outline" kind="secondary" onPress={() => go({ name: 'history' })} />
-      <Text style={styles.heading}>Progression</Text>
-      {!groups.size && <Text style={styles.copy}>Save an exercise to follow it here.</Text>}
-      {[...groups].map(([label, workouts]) => <Card key={label}>
-        <Text style={styles.heading}>{label}</Text>
-        {workouts.map(workout => {
-          const attempt = realAttempts.find(item => item.workoutId === workout.id);
-          const status = workout.id === DEMO_WORKOUT.id && inProgress ? 'In progress'
-            : attempt ? (attempt.mode === 'manual' ? 'Manually logged' : 'Completed') : 'Saved';
-          return <Button key={workout.id} label={`${workout.title} · ${status}`} kind="quiet" onPress={() => open(workout)} />;
-        })}
-      </Card>)}
-    </Screen>;
+  } else if (tab === 'store') {
+    content = <Store />;
   } else if (tab === 'home') {
     const now = new Date();
     const today = plannedWorkouts(state.schedule, now).map(entry => entry.workout);
@@ -319,12 +295,17 @@ function FitMirror({ user }) {
         </View>)}</View>
       </Card>
       <TrainingSummary attempts={state.attempts} />
+      <Card>
+        <View style={styles.row}>
+          <View style={nav.walletLabel}><Icon name="wallet-outline" /><Text style={styles.heading}>FIT wallet</Text></View>
+          <Text style={styles.heading}>{walletBalance(state)} FIT</Text>
+        </View>
+      </Card>
       <Card><Text style={styles.heading}>Today’s plan</Text>
         {today.length ? today.map(workout => <Button key={workout.id} label={`${done.has(workout.id) ? '✓ ' : ''}${workout.title}`} kind="secondary" onPress={() => open(workout)} />)
           : <Text style={styles.copy}>You have no workouts scheduled today.</Text>}
         <Button label="Open plan" icon="calendar-outline" kind="quiet" onPress={() => select('plan')} />
       </Card>
-      {!!state.attempts.find(attempt => attempt.mode !== 'preview') && <Button label="See recent activity" icon="pulse-outline" kind="quiet" onPress={() => select('activity')} />}
       <Text style={styles.heading}>Try the other stats</Text>
       <Text style={styles.copy}>Local timed tests. Results appear under Profile → Test progression.</Text>
       {TEST_WORKOUTS.map(workout => <WorkoutRow key={workout.id} workout={workout} onPress={() => open(workout)} />)}
@@ -338,7 +319,9 @@ function FitMirror({ user }) {
   return (
     <SafeAreaView style={styles.body}>
       <StatusBar barStyle="light-content" />
-      <View style={styles.body}>{content}</View>
+      <View style={styles.body}>
+        <ScreenBackContext.Provider value={canGoBack ? back : undefined}>{content}</ScreenBackContext.Provider>
+      </View>
       <View style={nav.bar} accessibilityRole="tablist">
         {TABS.map(item => <Pressable key={item.key} accessibilityRole="tab" accessibilityState={{ selected: item.key === tab }}
           accessibilityLabel={item.label} onPress={() => select(item.key)} style={nav.item}>
@@ -372,6 +355,7 @@ const nav = StyleSheet.create({
   selected: { color: colors.primary },
   featured: { borderColor: '#8430BA', backgroundColor: '#21112F', gap: 14 },
   workoutTitle: { color: colors.light, fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.6 },
+  walletLabel: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   week: { flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
   weekDay: { alignItems: 'center', gap: 8, flex: 1 },
   dayDot: { height: 28, width: 28, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' },

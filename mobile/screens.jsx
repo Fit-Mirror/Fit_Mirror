@@ -215,7 +215,15 @@ export function Library({ section, state, back, open, removeDownload }) {
   );
 }
 
-export function Wallet({ state, back, demo }) {
+export function Store() {
+  return (
+    <Screen title="Store" intro="Preview rewards you could redeem with FIT.">
+      {REWARD_ITEMS.map(item => <Button key={item.id} label={item.name} icon={item.icon} kind="secondary" onPress={() => Alert.alert(item.name, 'This is a preview of a future reward.')} />)}
+    </Screen>
+  );
+}
+
+export function Wallet({ state, back, demo, openStore }) {
   return (
     <Screen title="FIT wallet" intro="Explore how earning, tipping, and redemption would work." onBack={back}>
       <Card style={layout.hero}>
@@ -223,8 +231,7 @@ export function Wallet({ state, back, demo }) {
         <Text style={layout.heroTitle}>{walletBalance(state)} FIT</Text>
         <Text style={styles.copy}>{demo ? 'Earn up to 40 test FIT per day and 100 per workout in this preview.' : 'Your preview balance is available when signed out. Device testing uses simulated payouts.'}</Text>
       </Card>
-      <Text style={styles.heading}>Redemption preview</Text>
-      {REWARD_ITEMS.map(item => <Button key={item.id} label={item.name} icon={item.icon} kind="secondary" onPress={() => Alert.alert(item.name, 'This is a preview of a future reward.')} />)}
+      <Button label="Open store" icon="storefront-outline" kind="secondary" onPress={openStore} />
       <Text style={styles.heading}>Activity</Text>
       {state.transactions.length ? state.transactions.map(item => <Card key={item.id}><View style={styles.row}>
         <View style={layout.heroText}><Text style={styles.heading}>{item.title}</Text><Text style={styles.copy}>{item.day}</Text></View>
@@ -351,10 +358,6 @@ export function Account({ user, back }) {
   const authHero = !user && (
     <ImageBackground source={require('./assets/auth-sunset.jpg')} style={layout.authHero}>
       <View style={layout.authShade} pointerEvents="none" />
-      <View style={layout.authBrand}>
-        <Image source={require('./assets/icon.png')} style={styles.brandIcon} />
-        <Text style={layout.authBrandName}>Fit Mirror</Text>
-      </View>
       <Text style={layout.authTagline}>Find your form.</Text>
     </ImageBackground>
   );
@@ -367,6 +370,17 @@ export function Account({ user, back }) {
         <>
           <Text style={styles.copy}>Enter the 6-digit code from the email sent to {email.trim()}.</Text>
           <View style={layout.codeEntry}>
+            <TextInput
+              accessibilityLabel="Six-digit verification code"
+              keyboardType="number-pad"
+              autoComplete="one-time-code"
+              autoFocus
+              value={code}
+              editable={!busy}
+              onChangeText={(value) => setCode(value.replace(/[^0-9]/g, '').slice(0, 6))}
+              caretHidden
+              style={layout.codeInput}
+            />
             <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={layout.codeSlots}>
               {Array.from({ length: 6 }, (_, index) => (
                 <View key={index} style={[layout.codeSlot, index === code.length && layout.codeSlotActive]}>
@@ -374,16 +388,6 @@ export function Account({ user, back }) {
                 </View>
               ))}
             </View>
-            <TextInput
-              accessibilityLabel="Six-digit verification code"
-              keyboardType="number-pad"
-              autoComplete="one-time-code"
-              value={code}
-              editable={!busy}
-              onChangeText={(value) => setCode(value.replace(/[^0-9]/g, '').slice(0, 6))}
-              caretHidden
-              style={layout.codeInput}
-            />
           </View>
         </>
       ) : (
@@ -443,10 +447,8 @@ export function Account({ user, back }) {
 }
 
 const layout = StyleSheet.create({
-  authHero: { minHeight: 205, overflow: 'hidden', borderRadius: 18, backgroundColor: '#683021', padding: 16, justifyContent: 'space-between' },
+  authHero: { minHeight: 205, overflow: 'hidden', borderRadius: 18, backgroundColor: '#683021', padding: 16, justifyContent: 'flex-end' },
   authShade: { ...StyleSheet.absoluteFillObject, backgroundColor: '#2F151A38' },
-  authBrand: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'flex-start', padding: 5, paddingRight: 12, borderRadius: 14, backgroundColor: '#24141CA6' },
-  authBrandName: { color: colors.light, fontSize: 16, fontWeight: '800' },
   authTagline: { alignSelf: 'flex-start', color: colors.light, fontSize: 24, fontWeight: '800', textShadowColor: '#28141A', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 },
   authField: { gap: 5 },
   authLabel: { color: colors.light, fontSize: 13, fontWeight: '700' },
@@ -456,10 +458,10 @@ const layout = StyleSheet.create({
   authPasswordToggle: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 48, alignItems: 'center', justifyContent: 'center' },
   rememberDevice: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 9 },
   codeEntry: { position: 'relative' },
-  codeSlots: { flexDirection: 'row', gap: 8 },
-  codeSlot: { flex: 1, height: 48, borderWidth: 1, borderColor: colors.border, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  codeInput: { width: '100%', height: 48, padding: 0, color: 'transparent', backgroundColor: 'transparent' },
+  codeSlots: { ...StyleSheet.absoluteFillObject, flexDirection: 'row', gap: 8 },
+  codeSlot: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   codeSlotActive: { borderColor: colors.primary },
-  codeInput: { ...StyleSheet.absoluteFillObject, color: 'transparent', backgroundColor: 'transparent' },
   previewCard: { borderColor: '#7637A2' },
   previewPoster: { width: '100%', aspectRatio: 16 / 9, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   posterImage: { width: '100%', height: '100%', position: 'absolute' },

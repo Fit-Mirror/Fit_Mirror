@@ -1,8 +1,8 @@
 const defaultApiUrl = 'https://fit-mirror-backend-k6fc.onrender.com';
 
-export const passwordHint = '8 to 128 characters, including a number and a special character.';
+export const passwordHint = 'Start with a capital letter. Use 8 to 128 characters, including a number and a special character.';
 export const validSignupPassword = (value) => (
-  value.length >= 8 && value.length <= 128 && /[0-9]/.test(value) && /[^A-Za-z0-9]/.test(value)
+  /^[A-Z]/.test(value) && value.length >= 8 && value.length <= 128 && /[0-9]/.test(value) && /[^A-Za-z0-9]/.test(value)
 );
 export const validSignupUsername = (value) => /^[a-zA-Z0-9_]{3,20}$/.test(value.trim());
 export const validEmailCode = (value) => /^[0-9]{6}$/.test(value);
