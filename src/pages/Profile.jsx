@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import SavedWorkoutsPanel from '@/components/profile/SavedWorkoutsPanel';
 import WorkoutDownloads from '@/components/profile/WorkoutDownloads';
 import TrainingProgress from '@/components/profile/TrainingProgress';
+import TodaysWorkout from '@/components/profile/TodaysWorkout';
 import WalletButton from '@/components/wallet/WalletButton';
 import TransactionFeed from '@/components/wallet/TransactionFeed';
 
@@ -22,18 +23,16 @@ const LINKS = [
 export default function Profile() {
   const { user, logout } = useAuth();
   const { connected, shortAddr, solBalance, fitBalance } = useWallet();
-  const { progress } = useTraining();
+  const { progress, sessions, isError } = useTraining();
   const [params] = useSearchParams();
   const tab = params.get('tab');
   const displayName = user?.user_metadata?.username || user?.user_metadata?.full_name || user?.email;
   if (tab === 'schedule') return <Navigate to="/plan" replace />;
-  if (tab === 'stats') return <Navigate to="/activity" replace />;
 
   return (
     <div className="fit-page">
       <h1 className="fit-title mb-6">Profile</h1>
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <div className="grid gap-4">
+      <div className="grid gap-4">
           <section className="fit-panel flex flex-wrap items-center gap-3">
             <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent">
               {displayName ? <span className="text-lg font-bold">{displayName[0].toUpperCase()}</span> : <UserRound className="size-5" />}
@@ -44,9 +43,11 @@ export default function Profile() {
             </div>
             {!user && <Button asChild><Link to="/login">Sign in</Link></Button>}
           </section>
-          <TrainingProgress progress={progress} showMirror />
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+          <TrainingProgress progress={progress} profile />
+          <TodaysWorkout sessions={sessions} historyUnavailable={isError} />
         </div>
-        <div className="grid gap-4">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
           <nav aria-label="Profile options" className="fit-panel grid gap-1.5">
             {LINKS.map(([label, Icon, path]) => (
               <Link key={path} to={path} aria-current={tab && path.endsWith(`=${tab}`) ? 'page' : undefined}

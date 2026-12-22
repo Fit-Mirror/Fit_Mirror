@@ -68,6 +68,11 @@ export function localDate(date = new Date()) {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(value => String(value).padStart(2, '0')).join('-');
 }
 
+export function completedWorkoutIds(attempts, day) {
+  return new Set(attempts.filter(attempt => attempt.day === day && attempt.mode !== 'preview' && !attempt.testOnly
+    && (attempt.passed ?? (attempt.mode === 'camera' || attempt.mode === 'manual'))).map(attempt => attempt.workoutId));
+}
+
 export function emptyFlow() {
   return { saved: {}, liked: [], schedule: {}, attempts: [], downloads: {}, posts: [], transactions: [] };
 }

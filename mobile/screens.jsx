@@ -6,7 +6,7 @@ import { File } from 'expo-file-system';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Button, Card, Chip, Icon, Loader, Notice, Screen, WorkoutRow, colors, styles } from './ui';
 import { BUILT_IN_WORKOUTS, DEMO_WORKOUT, EXERCISES, TEST_WORKOUTS, REWARD_ITEMS, walletBalance, workoutPractice } from './flow.mjs';
-import TrainingStatus from './TrainingStatus';
+import TrainingStatus, { TodaysWorkout } from './TrainingStatus';
 import { publishWorkout, requireData, supabase } from './data';
 import { createFitMirrorAuth, passwordHint, validSignupPassword, validSignupUsername, validEmailCode } from '../src/lib/fitMirrorAuth';
 
@@ -160,7 +160,7 @@ export function Result({ attempt, back, showPlan, showWallet, showProgress }) {
   );
 }
 
-export function Profile({ user, state, go, initialSimulated = false }) {
+export function Profile({ user, state, go, open, openPlan, initialSimulated = false }) {
   const [simulated, setSimulated] = useState(initialSimulated);
   const name = user?.user_metadata?.username || user?.email || 'Preview profile';
   const sessions = state.attempts.filter(attempt => attempt.mode !== 'preview');
@@ -174,6 +174,7 @@ export function Profile({ user, state, go, initialSimulated = false }) {
         <Chip label="Test progression" active={simulated} onPress={() => setSimulated(true)} />
       </View>
       <TrainingStatus attempts={state.attempts} simulated={simulated} />
+      <TodaysWorkout schedule={state.schedule} attempts={state.attempts} open={open} openPlan={openPlan} />
       <Text style={styles.copy}>Consistency · {days.size} active days</Text>
       {[
         ['saved', 'Saved workouts', 'bookmark-outline'], ['history', 'Workout history', 'pulse-outline'], ['achievements', 'Achievements', 'medal-outline'],
