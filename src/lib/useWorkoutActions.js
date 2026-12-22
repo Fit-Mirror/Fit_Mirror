@@ -10,6 +10,8 @@
 
 import { useState, useCallback } from 'react';
 import { supabase } from '@/api/supabaseClient';
+import { fitness } from '@/api/fitness';
+import { queryClientInstance } from '@/lib/query-client';
 
 /**
  * @param {{
@@ -85,33 +87,8 @@ export function useWorkoutActions({ initialLikedIds, initialSavedIds, userId }) 
     setSaveDeltas(prev => ({ ...prev, [id]: (prev[id] || 0) + (wasSaved ? -1 : 1) }));
 
     try {
-      if (wasSaved) {
-        await supabase
-          .from('saved_workouts')
-          .delete()
-          .eq('user_id', userId)
-          .eq('workout_id', id);
-
-        await supabase
-          .from('workouts')
-          .update({ saves: Math.max(0, (workout.saves || 0) + (saveDeltas[id] || 0) - 1) })
-          .eq('id', id);
-      } else {
-        await supabase
-          .from('saved_workouts')
-          .insert({
-            user_id: userId,
-            workout_id: id,
-            workout_title: workout.title,
-            workout_category: workout.category,
-            thumbnail_url: workout.thumbnail_url || null,
-          });
-
-        await supabase
-          .from('workouts')
-          .update({ saves: (workout.saves || 0) + (saveDeltas[id] || 0) + 1 })
-          .eq('id', id);
-      }
+      await fitness.setSaved(id, !wasSaved);
+      void queryClientInstance.invalidateQueries({ queryKey: ['saved-workouts'] });
     } catch {
       // Rollback on error
       setSavedIds(prev => {
@@ -121,7 +98,7 @@ export function useWorkoutActions({ initialLikedIds, initialSavedIds, userId }) 
       });
       setSaveDeltas(prev => ({ ...prev, [id]: (prev[id] || 0) + (wasSaved ? 1 : -1) }));
     }
-  }, [userId, savedIds, saveDeltas]);
+  }, [userId, savedIds]);
 
   return { likedIds, savedIds, likeDeltas, saveDeltas, toggleLike, toggleSave };
 }

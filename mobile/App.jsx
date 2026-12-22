@@ -11,7 +11,8 @@ import { Account, Create, Feed, Library, Profile, Result, Wallet, Workout } from
 import Plan from './Plan';
 import { Button, Card, Icon, Loader, Screen, WorkoutRow, colors, styles } from './ui';
 import { downloadMedia, loadEngagement, loadFeed, supabase, updateEngagement, useAccount } from './data';
-import { BUILT_IN_WORKOUTS, DEMO_WORKOUT, TEST_WORKOUTS, PUSH_UP_SETS, emptyFlow, localDate, plannedWorkouts, recordCompletion, scheduleWorkout, unscheduleWorkout, walletBalance } from './flow.mjs';
+import { BUILT_IN_WORKOUTS, DEMO_WORKOUT, TEST_WORKOUTS, PUSH_UP_SETS, emptyFlow, localDate, plannedWorkouts, recordCompletion, walletBalance } from './flow.mjs';
+import { sharedWorkout, useTrainingSync } from './useTrainingSync';
 
 const TABS = [
   { key: 'home', label: 'Home', icon: 'home-outline' },
@@ -59,8 +60,9 @@ function useFlowState(owner) {
 function FitMirror({ user }) {
   const owner = user?.id || 'preview';
   const demo = !user;
-  const { state, update } = useFlowState(owner);
+  const { state: localState, update } = useFlowState(owner);
   const [tab, setTab] = useState('home');
+  const { state, notice: syncNotice, changePlan } = useTrainingSync(localState, update, tab);
   const [stack, setStack] = useState([]);
   const [online, setOnline] = useState([]);
   const [loadingFeed, setLoadingFeed] = useState(Boolean(supabase));
@@ -102,9 +104,9 @@ function FitMirror({ user }) {
   useEffect(() => {
     if (!accountEngagement || loadingFeed) return;
     update(model => {
-      const local = Object.fromEntries(Object.entries(model.saved).filter(([, workout]) => workout.demo));
+      const local = Object.fromEntries(Object.entries(model.saved).filter(([, workout]) => !sharedWorkout(workout)));
       for (const row of accountEngagement.saves) {
-        local[row.workout_id] = online.find(workout => workout.id === row.workout_id) || {
+        local[row.workout_id] = [...BUILT_IN_WORKOUTS, ...online].find(workout => workout.id === row.workout_id) || {
           id: row.workout_id, title: row.workout_title, category: row.workout_category, thumbnail_url: row.thumbnail_url,
         };
       }
@@ -126,7 +128,7 @@ function FitMirror({ user }) {
 
   async function save(workout) {
     const enabled = !state.saved[workout.id];
-    if (user && !workout.demo) await updateEngagement('saved_workouts', workout, user.id, enabled);
+    if (user && sharedWorkout(workout)) await updateEngagement('saved_workouts', workout, user.id, enabled);
     update(model => {
       const saved = { ...model.saved };
       if (enabled) saved[workout.id] = workout;
@@ -256,10 +258,12 @@ function FitMirror({ user }) {
       <Button label="Open challenge" onPress={() => open(DEMO_WORKOUT)} />
     </Screen>;
   } else if (page?.name === 'schedule-workout' || (!page && tab === 'plan')) {
-    content = <Plan state={state} open={open} initialWorkout={page?.workout} back={page ? back : undefined}
-      schedule={(days, workouts) => update(model => days.reduce((plan, day) => workouts.reduce((next, workout) =>
-        scheduleWorkout(next, day, workout), plan), model))}
-      remove={(day, id) => update(model => unscheduleWorkout(model, day, id))} />;
+    content = <Plan state={state} open={open} initialWorkout={page?.workout} back={page ? back : undefined} syncNotice={syncNotice}
+      schedule={async (days, workouts) => {
+        try { await changePlan(days, workouts, true); return true; }
+        catch (error) { Alert.alert('Could not sync plan', error.message); return false; }
+      }}
+      remove={(day, id) => changePlan([day], [{ id }], false).catch(error => Alert.alert('Could not sync plan', error.message))} />;
   } else if (page) {
     content = <Library section={page.name} state={state} back={back} open={open} removeDownload={removeDownload} />;
   } else if (tab === 'create') {

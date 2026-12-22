@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Bookmark, CalendarDays, Camera, Check, Download, Dumbbell, MoreHorizontal, Shield } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { entities } from '@/api/entities';
+import { fitness } from '@/api/fitness';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -20,22 +20,18 @@ export default function WorkoutDetail() {
   const [busy, setBusy] = useState(false);
   const builtin = id === DEMO_WORKOUT.id;
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['workout', id], queryFn: () => entities.Workout.filter({ id }), enabled: !builtin,
-    select: rows => rows[0],
+    queryKey: ['workout', id], queryFn: () => fitness.workout(id), enabled: !builtin,
   });
   const workout = builtin ? DEMO_WORKOUT : data;
   const { data: saved = [], isLoading: loadingSave } = useQuery({
-    queryKey: ['saved-check', id, user?.id],
-    queryFn: () => entities.SavedWorkout.filter({ user_id: user.id, workout_id: id }),
+    queryKey: ['saved-workouts', user?.id],
+    queryFn: fitness.saved,
+    select: rows => rows.filter(row => row.workout_id === id),
     enabled: Boolean(user) && !builtin,
   });
   const save = useMutation({
-    mutationFn: () => saved.length ? entities.SavedWorkout.delete(saved[0].id) : entities.SavedWorkout.create({
-      workout_id: id, workout_title: workout.title, workout_category: workout.category,
-      suggested_sets: 3, suggested_reps: 10, thumbnail_url: workout.thumbnail_url || null,
-    }),
+    mutationFn: () => fitness.setSaved(id, saved.length === 0),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['saved-check', id] });
       queryClient.invalidateQueries({ queryKey: ['saved-workouts'] });
     },
     onError: () => setNotice('The saved workout could not be updated.'),

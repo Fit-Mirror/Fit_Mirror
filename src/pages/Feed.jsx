@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Shuffle } from 'lucide-react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { entities } from '@/api/entities';
+import { useQuery } from '@tanstack/react-query';
+import { fitness } from '@/api/fitness';
 import { supabase } from '@/api/supabaseClient';
 import { useAuth } from '@/lib/AuthContext';
 import { useWorkoutActions } from '@/lib/useWorkoutActions';
@@ -10,7 +10,6 @@ import WorkoutCard from '@/components/shared/WorkoutCard';
 import CategoryFilter from '@/components/shared/CategoryFilter';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { seedWorkoutsIfEmpty } from '@/lib/seedData';
 import { DEMO_WORKOUT } from '@/lib/webTraining';
 import pushUpPreview from '../../mobile/assets/push-up-preview.jpg';
 
@@ -39,22 +38,17 @@ async function engagements(table, userId) {
 export default function Feed() {
   const [category, setCategory] = useState('all');
   const [order, setOrder] = useState([]);
-  const queryClient = useQueryClient();
   const { user } = useAuth();
   const userId = user?.id;
 
-  useEffect(() => {
-    seedWorkoutsIfEmpty().then(() => queryClient.invalidateQueries({ queryKey: ['workouts'] })).catch(console.error);
-  }, [queryClient]);
-
   const { data: workouts = [], isLoading, isError } = useQuery({
-    queryKey: ['workouts'], queryFn: () => entities.Workout.list('-created_date', 50),
+    queryKey: ['workouts'], queryFn: () => fitness.workouts(),
   });
   const liked = useQuery({
     queryKey: ['liked-workouts', userId], queryFn: () => engagements('workout_likes', userId), enabled: Boolean(userId),
   });
   const saved = useQuery({
-    queryKey: ['saved-workouts', userId], queryFn: () => engagements('saved_workouts', userId), enabled: Boolean(userId),
+    queryKey: ['saved-workouts', userId], queryFn: fitness.saved, enabled: Boolean(userId),
   });
 
   const base = [{ ...DEMO_WORKOUT, thumbnail_url: pushUpPreview }, ...workouts.filter(workout => !workout.is_pro)];
