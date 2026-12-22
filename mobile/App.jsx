@@ -277,7 +277,7 @@ function FitMirror({ user }) {
     const weekDays = Array.from({ length: 7 }, (_, index) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + index));
     const activeDays = new Set(state.attempts.filter(attempt => attempt.mode !== 'preview').map(attempt => attempt.day));
     const weekCount = weekDays.filter(day => activeDays.has(localDate(day))).length;
-    content = <Screen title="Your next step" intro="Train. Progress. Grow." brand>
+    content = <Screen title="Train. Progress. Grow." brand>
       <Card style={nav.featured}>
         <View style={styles.row}><Text style={styles.eyebrow}>Your next workout</Text><Icon name={nextWorkout.test_only ? 'timer-outline' : 'fitness-outline'} size={30} /></View>
         <Text style={nav.workoutTitle}>{nextWorkout.title}</Text>

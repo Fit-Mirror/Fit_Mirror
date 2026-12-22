@@ -15,26 +15,30 @@ export function Icon({ name, size = 20, color = colors.primary }) {
 
 export const ScreenBackContext = createContext(undefined);
 
-export function Screen({ title, intro, onBack, brand = false, headerAction, hero, children }) {
+export function Screen({ title, intro, onBack, brand = false, hero, children }) {
   const historyBack = useContext(ScreenBackContext);
   const back = onBack ?? historyBack;
+  const heading = <Text accessibilityRole="header" style={[styles.title, !brand && !hero && styles.headerTitle]}>{title}</Text>;
+  const backButton = back && (
+    <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={back} style={styles.backButton}>
+      <Icon name="arrow-back" size={23} color={colors.light} />
+    </Pressable>
+  );
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.screen}>
-      {back && <View style={styles.row}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={back} style={styles.backButton}>
-          <Icon name="arrow-back" size={23} color={colors.light} />
-        </Pressable>
-        {headerAction}
-      </View>}
-      {brand && <View style={styles.brandRow}>
-        <View style={styles.brandRow}><Image source={require('./assets/icon.png')} style={styles.brandIcon} /><Text style={styles.wordmark}>FIT MIRROR</Text></View>
-        <Text style={styles.eyebrow}>{new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</Text>
+      {brand ? <View style={styles.brandHeader}>
+        <View style={styles.brandRow}>
+          <Image source={require('./assets/icon.png')} style={styles.brandIcon} />
+          <Text style={styles.wordmark}>FIT MIRROR</Text>
+        </View>
+        <Text style={[styles.eyebrow, styles.brandDate]}>{new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</Text>
+      </View> : hero ? backButton : <View style={styles.header}>
+        {backButton}
+        {heading}
+        {back && <View style={styles.headerSpacer} />}
       </View>}
       {hero}
-      <View style={styles.row}>
-        <Text accessibilityRole="header" style={[styles.title, { flexShrink: 1 }]}>{title}</Text>
-        {!back && headerAction}
-      </View>
+      {(brand || hero) && heading}
       {!!intro && <Text style={styles.copy}>{intro}</Text>}
       {children}
     </ScrollView>
@@ -90,10 +94,15 @@ export function WorkoutRow({ workout, onPress, checked = false }) {
 export const styles = StyleSheet.create({
   body: { flex: 1, backgroundColor: colors.background },
   screen: { padding: 20, paddingBottom: 32, gap: 16, width: '100%', maxWidth: 700, alignSelf: 'center' },
-  brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
+  headerTitle: { flex: 1, textAlign: 'center' },
+  headerSpacer: { width: 48 },
+  brandHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 8 },
+  brandDate: { flexShrink: 1, textAlign: 'right' },
   brandIcon: { width: 38, height: 38, borderRadius: 11 },
   backButton: { width: 48, height: 48, borderRadius: 12, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  wordmark: { color: colors.light, fontSize: 16, fontWeight: '900', letterSpacing: 1.2, fontStyle: 'italic' },
+  wordmark: { color: colors.light, fontSize: 16, fontWeight: '900', letterSpacing: 1.2, fontStyle: 'italic', flexShrink: 1 },
   eyebrow: { color: colors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1.4, textTransform: 'uppercase' },
   title: { color: colors.light, fontSize: 33, fontWeight: '800', letterSpacing: -0.9 },
   heading: { color: colors.light, fontSize: 17, fontWeight: '700' },

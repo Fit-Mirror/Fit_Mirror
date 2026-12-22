@@ -21,7 +21,7 @@ export default function Home() {
   return (
     <div className="fit-page">
       <div className="mb-6 flex items-end justify-between gap-4">
-        <h1 className="fit-title">Your next step</h1>
+        <h1 className="fit-title">Train. Progress. Grow.</h1>
         <time className="fit-eyebrow hidden shrink-0 sm:block" dateTime={dateKey(now)}>{format(now, 'EEE, MMM d')}</time>
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">

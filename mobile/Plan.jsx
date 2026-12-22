@@ -52,10 +52,11 @@ export default function Plan({ state, open, remove, schedule, initialWorkout, ba
     setNotice(repeat ? 'Weekly workouts added to your plan.' : 'Added to ' + dateLabel(selected) + '.');
   }
 
-  return <Screen title="Your plan" intro={syncNotice} onBack={back} headerAction={<Button label="Add workout" icon="add" onPress={beginPicking} />}>
+  return <Screen title="Your plan" intro={syncNotice} onBack={back}>
     <View style={plan.segment}>
       <Chip label="Calendar" active={!agenda} onPress={() => setAgenda(false)} />
       <Chip label="All workouts" active={agenda} onPress={() => { setAgenda(true); setPicking(false); }} />
+      <Chip label="Add workout" onPress={beginPicking} />
     </View>
     <Card style={plan.calendar}>
       <View style={styles.row}>
@@ -128,7 +129,7 @@ export default function Plan({ state, open, remove, schedule, initialWorkout, ba
 }
 
 const plan = StyleSheet.create({
-  segment: { flexDirection: 'row', gap: 6, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 4, backgroundColor: '#15111D' },
+  segment: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 4, backgroundColor: '#15111D' },
   calendar: { padding: 10, gap: 6 },
   arrow: { width: 44, height: 44, borderRadius: 11, backgroundColor: '#251830', alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
