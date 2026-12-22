@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { workoutPractice } from './flow.mjs';
@@ -12,18 +13,27 @@ export function Icon({ name, size = 20, color = colors.primary }) {
   return <Ionicons name={name} size={size} color={color} />;
 }
 
+export const ScreenBackContext = createContext(undefined);
+
 export function Screen({ title, intro, onBack, brand = false, headerAction, hero, children }) {
+  const historyBack = useContext(ScreenBackContext);
+  const back = onBack ?? historyBack;
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.screen}>
+      {back && <View style={styles.row}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={back} style={styles.backButton}>
+          <Icon name="arrow-back" size={23} color={colors.light} />
+        </Pressable>
+        {headerAction}
+      </View>}
       {brand && <View style={styles.brandRow}>
         <View style={styles.brandRow}><Image source={require('./assets/icon.png')} style={styles.brandIcon} /><Text style={styles.wordmark}>FIT MIRROR</Text></View>
         <Text style={styles.eyebrow}>{new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</Text>
       </View>}
-      {onBack ? <View style={styles.row}><Button label="Back" icon="chevron-back" kind="quiet" onPress={onBack} />{headerAction}</View> : null}
       {hero}
       <View style={styles.row}>
         <Text accessibilityRole="header" style={[styles.title, { flexShrink: 1 }]}>{title}</Text>
-        {!onBack && headerAction}
+        {!back && headerAction}
       </View>
       {!!intro && <Text style={styles.copy}>{intro}</Text>}
       {children}
@@ -82,6 +92,7 @@ export const styles = StyleSheet.create({
   screen: { padding: 20, paddingBottom: 32, gap: 16, width: '100%', maxWidth: 700, alignSelf: 'center' },
   brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   brandIcon: { width: 38, height: 38, borderRadius: 11 },
+  backButton: { width: 48, height: 48, borderRadius: 12, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   wordmark: { color: colors.light, fontSize: 16, fontWeight: '900', letterSpacing: 1.2, fontStyle: 'italic' },
   eyebrow: { color: colors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1.4, textTransform: 'uppercase' },
   title: { color: colors.light, fontSize: 33, fontWeight: '800', letterSpacing: -0.9 },
