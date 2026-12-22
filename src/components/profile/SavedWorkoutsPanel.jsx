@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { entities } from '@/api/entities';
+import { fitness } from '@/api/fitness';
+import { useAuth } from '@/lib/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Bookmark, Minus, Plus, Trash2, Dumbbell } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -49,7 +50,7 @@ function SavedCard({ saved, onUnsave }) {
                 {saved.workout_category}
               </Badge>
               <button
-                onClick={() => onUnsave(saved.id)}
+                onClick={() => onUnsave(saved.workout_id)}
                 className="text-muted-foreground hover:text-destructive transition-colors p-0.5"
                 title="Remove from saved"
               >
@@ -89,14 +90,15 @@ function SavedCard({ saved, onUnsave }) {
 
 export default function SavedWorkoutsPanel() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
 
-  const { data: savedWorkouts = [], isLoading } = useQuery({
-    queryKey: ['saved-workouts'],
-    queryFn: () => entities.SavedWorkout.list('-created_date', 50),
+  const { data: savedWorkouts = [], isLoading, isError } = useQuery({
+    queryKey: ['saved-workouts', user?.id],
+    queryFn: fitness.saved,
   });
 
   const unsaveMutation = useMutation({
-    mutationFn: (id) => entities.SavedWorkout.delete(id),
+    mutationFn: (id) => fitness.setSaved(id, false),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['saved-workouts'] });
     },
@@ -118,7 +120,7 @@ export default function SavedWorkoutsPanel() {
             <div key={i} className="h-20 rounded-2xl bg-secondary animate-pulse" />
           ))}
         </div>
-      ) : savedWorkouts.length === 0 ? (
+      ) : isError ? <p role="alert">Saved workouts couldn’t load. Try again when you’re connected.</p> : savedWorkouts.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 text-center">
           <div className="w-14 h-14 rounded-2xl bg-secondary flex items-center justify-center mb-3">
             <Dumbbell className="w-7 h-7 text-muted-foreground" />

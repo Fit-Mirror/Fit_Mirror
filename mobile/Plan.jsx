@@ -12,7 +12,7 @@ function CalendarArrow({ label, icon, onPress }) {
   </Pressable>;
 }
 
-export default function Plan({ state, open, remove, schedule, initialWorkout, back }) {
+export default function Plan({ state, open, remove, schedule, initialWorkout, back, syncNotice }) {
   const [selected, setSelected] = useState(() => new Date());
   const [agenda, setAgenda] = useState(false);
   const [picking, setPicking] = useState(Boolean(initialWorkout));
@@ -46,13 +46,13 @@ export default function Plan({ state, open, remove, schedule, initialWorkout, ba
     setNotice('');
   }
 
-  function addWorkouts() {
-    schedule(repeat ? weekdays : [day], chosen);
+  async function addWorkouts() {
+    if (!await schedule(repeat ? weekdays : [day], chosen)) return;
     setPicking(false);
     setNotice(repeat ? 'Weekly workouts added to your plan.' : 'Added to ' + dateLabel(selected) + '.');
   }
 
-  return <Screen title="Your plan" onBack={back} headerAction={<Button label="Add workout" icon="add" onPress={beginPicking} />}>
+  return <Screen title="Your plan" intro={syncNotice} onBack={back} headerAction={<Button label="Add workout" icon="add" onPress={beginPicking} />}>
     <View style={plan.segment}>
       <Chip label="Calendar" active={!agenda} onPress={() => setAgenda(false)} />
       <Chip label="All workouts" active={agenda} onPress={() => { setAgenda(true); setPicking(false); }} />

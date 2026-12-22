@@ -3,10 +3,10 @@ import { addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameMont
 import { CalendarDays, ChevronLeft, ChevronRight, Download, Plus, Trash2 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { entities } from '@/api/entities';
+import { fitness } from '@/api/fitness';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/AuthContext';
-import { addToPlan, dateKey, DEMO_WORKOUT, plannedFor, removeFromPlan, usePlan, weekdayKey, workoutPath } from '@/lib/webTraining';
+import { addToPlan, dateKey, DEMO_WORKOUT, hasLocalPlan, importLocalPlan, plannedFor, removeFromPlan, useSyncedPlan, weekdayKey, workoutPath } from '@/lib/webTraining';
 import { downloadWorkout } from '@/lib/workoutDownloads';
 
 export default function Plan() {
@@ -19,11 +19,11 @@ export default function Plan() {
   const [notice, setNotice] = useState('');
   const [downloading, setDownloading] = useState(null);
   const { user } = useAuth();
-  const schedule = usePlan();
-  const { data = [], isError } = useQuery({ queryKey: ['workouts'], queryFn: () => entities.Workout.list('-created_date', 50) });
+  const { schedule, isError: planUnavailable } = useSyncedPlan();
+  const { data = [], isError } = useQuery({ queryKey: ['workouts'], queryFn: () => fitness.workouts() });
   const selected = useQuery({
     queryKey: ['plan-workout', workoutId],
-    queryFn: async () => (await entities.Workout.filter({ id: workoutId }))[0],
+    queryFn: () => fitness.workout(workoutId),
     enabled: Boolean(workoutId) && workoutId !== DEMO_WORKOUT.id && !data.some(item => item.id === workoutId),
   });
   const workouts = [DEMO_WORKOUT, ...data];
@@ -45,16 +45,16 @@ export default function Plan() {
     selectDate(addMonths(month, amount));
   }
 
-  function updatePlan(action, message) {
-    try { action(); setNotice(message); }
-    catch { setNotice('This browser could not save the change.'); }
+  async function updatePlan(action, message) {
+    try { await action(); setNotice(message); }
+    catch (error) { setNotice(error.message || 'Could not sync your plan.'); }
   }
 
   async function saveVideo(entry) {
     setDownloading(entry.workout_id);
     setNotice('');
     try {
-      const [published] = await entities.Workout.filter({ id: entry.workout_id });
+      const published = await fitness.workout(entry.workout_id);
       if (!published?.video_url) throw new Error('This workout has no video to download.');
       await downloadWorkout(user.id, published);
       setNotice('Video saved to Profile → Downloads.');
@@ -68,6 +68,7 @@ export default function Plan() {
   return (
     <div className="fit-page">
       <h1 className="fit-title mb-6">Plan</h1>
+      {planUnavailable && <p role="status" className="mb-3 text-sm text-muted-foreground">The latest plan couldn’t sync. Showing any workouts previously loaded here.</p>}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.18fr)_minmax(0,1fr)]">
         <section className="fit-panel" aria-label="Workout calendar">
           <div className="flex items-center justify-between gap-2">
@@ -99,6 +100,7 @@ export default function Plan() {
         <div className="grid gap-4">
           <section className="fit-panel">
             <h2 className="font-space text-xl font-bold">{showAll ? `${format(month, 'MMMM')} workouts` : format(day, 'EEEE, MMMM d')}</h2>
+            {hasLocalPlan() && <Button type="button" variant="outline" className="mt-3" onClick={() => updatePlan(importLocalPlan, 'Browser workouts imported to your account.')}>Import workouts saved in this browser</Button>}
             {entries.length ? <ul className="mt-3 space-y-2">
               {entries.map(entry => <li key={`${entry.date ? dateKey(entry.date) : entry.key}:${entry.workout_id}`} className="flex items-center gap-2 rounded-xl border border-border bg-background/50 p-2">
                 <Link className="min-w-0 flex-1 px-2 py-1 hover:text-accent" to={workoutPath(entry.workout_id)}>

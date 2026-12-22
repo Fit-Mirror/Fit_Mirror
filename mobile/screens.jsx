@@ -168,7 +168,7 @@ export function Profile({ user, state, go, open, openPlan, initialSimulated = fa
   return (
     <Screen title="Your progress">
       <Card><Text style={layout.eyebrow}>{user ? 'FIT MIRROR ACCOUNT' : 'PREVIEW MODE'}</Text><Text style={layout.heroTitle}>{name}</Text>
-        <Text style={styles.copy}>{sessions.length} completed sessions · {Object.keys(state.saved).length} saved workouts</Text></Card>
+        <Text style={styles.copy}>{sessions.filter(attempt => attempt.passed !== false).length} completed sessions · {Object.keys(state.saved).length} saved workouts</Text></Card>
       <View style={styles.chips}>
         <Chip label="Training" active={!simulated} onPress={() => setSimulated(false)} />
         <Chip label="Test progression" active={simulated} onPress={() => setSimulated(true)} />

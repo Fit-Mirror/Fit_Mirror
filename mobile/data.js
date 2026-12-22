@@ -6,12 +6,14 @@ import { createClient, processLock } from '@supabase/supabase-js';
 import Constants from 'expo-constants';
 import { Directory, File, Paths } from 'expo-file-system';
 import { createDeviceSessionStorage } from '../src/lib/deviceSessionStorage';
+import { createFitnessApi } from '../src/lib/fitnessApi';
 
 const { supabaseUrl, supabaseKey } = Constants.expoConfig?.extra || {};
 export const deviceSession = supabaseUrl && supabaseKey ? createDeviceSessionStorage(supabaseUrl, AsyncStorage) : null;
 export const supabase = deviceSession ? createClient(supabaseUrl, supabaseKey, {
   auth: { ...deviceSession.options, autoRefreshToken: true, detectSessionInUrl: false, lock: processLock },
 }) : null;
+export const fitness = createFitnessApi(supabase, process.env.EXPO_PUBLIC_FIT_MIRROR_API_URL);
 
 export function useAccount() {
   const [session, setSession] = useState(null);
@@ -39,28 +41,23 @@ export function requireData({ data, error }) {
 }
 
 export async function loadFeed() {
-  return requireData(await supabase.from('workouts').select('*').order('created_date', { ascending: false }).limit(100));
+  return fitness.workouts(100);
 }
 
 export async function loadEngagement(userId) {
   const [saves, likes] = await Promise.all([
-    supabase.from('saved_workouts').select('*').eq('user_id', userId),
+    fitness.saved(),
     supabase.from('workout_likes').select('workout_id').eq('user_id', userId),
   ]);
-  return { saves: requireData(saves), likes: requireData(likes) };
+  return { saves, likes: requireData(likes) };
 }
 
 export async function updateEngagement(table, workout, userId, enabled) {
+  if (table === 'saved_workouts') return fitness.setSaved(workout.id, enabled);
   const link = { workout_id: workout.id, user_id: userId };
   if (!enabled) {
     requireData(await supabase.from(table).delete().match(link));
     return;
-  }
-  if (table === 'saved_workouts') {
-    link.workout_title = workout.title;
-    link.workout_category = workout.category;
-    link.thumbnail_url = workout.thumbnail_url || null;
-    link.created_by = userId;
   }
   const response = await supabase.from(table).insert(link);
   if (response.error?.code !== '23505') requireData(response);
