@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEMO_WORKOUT, TEST_WORKOUTS, emptyFlow, plannedWorkouts, recordCompletion, scheduleWorkout, trainingProgress, unscheduleWorkout, walletBalance, workoutPractice } from './flow.mjs';
+import { completedWorkoutIds, DEMO_WORKOUT, TEST_WORKOUTS, emptyFlow, plannedWorkouts, recordCompletion, scheduleWorkout, trainingProgress, unscheduleWorkout, walletBalance, workoutPractice } from './flow.mjs';
+
+test('today’s workout status counts recorded completions across web and mobile', () => {
+  const day = '2026-12-11';
+  const attempts = [
+    { day, workoutId: 'published', passed: true },
+    { day, workoutId: 'push-ups', mode: 'camera' },
+    { day, workoutId: 'push-ups', mode: 'manual' },
+    { day, workoutId: 'manual-only', mode: 'manual' },
+    { day, workoutId: 'failed', mode: 'camera', passed: false },
+    { day, workoutId: 'simulated', mode: 'preview', passed: true },
+    { day, workoutId: 'timed-test', mode: 'camera', testOnly: true },
+    { day: '2026-12-10', workoutId: 'yesterday', passed: true },
+  ];
+  assert.deepEqual(completedWorkoutIds(attempts, day), new Set(['published', 'push-ups', 'manual-only']));
+});
 
 test('older published videos can start camera practice without tracker metadata', () => {
   assert.equal(workoutPractice({ title: 'Yoga', video_url: 'https://storage.example/yoga.mp4' }), 'video');

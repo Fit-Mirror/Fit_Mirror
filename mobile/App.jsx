@@ -231,7 +231,7 @@ function FitMirror({ user }) {
     content = <Result attempt={page.attempt} back={back} showPlan={() => select('plan')} showWallet={() => select('profile', 'wallet')}
       showProgress={() => select('profile', page.attempt.mode === 'preview' ? 'test-progress' : undefined)} />;
   } else if (page?.name === 'test-progress') {
-    content = <Profile user={user} state={state} go={name => go({ name })} initialSimulated />;
+    content = <Profile user={user} state={state} go={name => go({ name })} open={open} openPlan={() => select('plan')} initialSimulated />;
   } else if (page?.name === 'account') {
     content = <Account user={user} back={back} />;
   } else if (page?.name === 'wallet') {
@@ -265,7 +265,7 @@ function FitMirror({ user }) {
   } else if (tab === 'create') {
     content = <Create user={user} finish={finish} makeId={makeId} />;
   } else if (tab === 'profile') {
-    content = <Profile user={user} state={state} go={name => go({ name })} />;
+    content = <Profile user={user} state={state} go={name => go({ name })} open={open} openPlan={() => select('plan')} />;
   } else if (tab === 'activity') {
     const realAttempts = state.attempts.filter(attempt => attempt.mode !== 'preview');
     const groups = new Map();
