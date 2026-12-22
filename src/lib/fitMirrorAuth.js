@@ -50,6 +50,7 @@ export function createFitMirrorAuth(supabase, apiUrl = defaultApiUrl) {
     },
     async verifySignup(email, code) {
       requireClient();
+      if (!validEmailCode(code)) throw new Error('Enter the six-digit verification code.');
       await setSession(await request('verify-otp', { email: email.trim(), code, type: 'register' }));
     },
     async login(email, password) {
