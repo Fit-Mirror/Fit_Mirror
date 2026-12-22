@@ -343,7 +343,7 @@ export function Account({ user, back }) {
   }
 
   const title = user ? 'Account settings' : verifying ? 'Verify your email' : signup ? 'Create an account' : 'Sign in';
-  const submitLabel = user ? 'Sign out' : verifying ? 'Verify and sign in' : signup ? 'Create account' : 'Sign in';
+  const submitLabel = user ? 'Sign out' : verifying ? 'Verify and sign in' : signup ? 'Send verification code' : 'Sign in';
 
   return (
     <Screen title={title} onBack={back}>
@@ -352,9 +352,25 @@ export function Account({ user, back }) {
       ) : verifying ? (
         <>
           <Text style={styles.copy}>Enter the 6-digit code from the email sent to {email.trim()}.</Text>
-          <TextInput accessibilityLabel="Verification code" placeholder="Verification code" placeholderTextColor={colors.muted}
-            keyboardType="number-pad" autoComplete="one-time-code" value={code} maxLength={6}
-            onChangeText={(value) => setCode(value.replace(/[^0-9]/g, ''))} style={styles.input} />
+          <View style={layout.codeEntry}>
+            <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={layout.codeSlots}>
+              {Array.from({ length: 6 }, (_, index) => (
+                <View key={index} style={[layout.codeSlot, index === code.length && layout.codeSlotActive]}>
+                  <Text style={styles.heading}>{code[index] || ''}</Text>
+                </View>
+              ))}
+            </View>
+            <TextInput
+              accessibilityLabel="Six-digit verification code"
+              keyboardType="number-pad"
+              autoComplete="one-time-code"
+              value={code}
+              editable={!busy}
+              onChangeText={(value) => setCode(value.replace(/[^0-9]/g, '').slice(0, 6))}
+              caretHidden
+              style={layout.codeInput}
+            />
+          </View>
         </>
       ) : (
         <>
@@ -370,7 +386,12 @@ export function Account({ user, back }) {
       )}
       {!!notice && <Notice error={notice.error}>{notice.message}</Notice>}
       <Button label={busy ? 'Please wait…' : submitLabel} disabled={busy || !canSubmit} onPress={submit} />
-      {!user && verifying && <Button label="Resend code" kind="quiet" disabled={busy} onPress={resend} />}
+      {!user && verifying && (
+        <>
+          <Button label="Resend code" kind="quiet" disabled={busy} onPress={resend} />
+          <Button label="Change email" kind="quiet" disabled={busy} onPress={() => switchMode('signup')} />
+        </>
+      )}
       {!user && (
         <Button label={signup || verifying ? 'Back to sign in' : 'Create an account'} kind="quiet" disabled={busy}
           onPress={() => switchMode(signup || verifying ? 'login' : 'signup')} />
@@ -384,6 +405,11 @@ export function Account({ user, back }) {
 }
 
 const layout = StyleSheet.create({
+  codeEntry: { position: 'relative' },
+  codeSlots: { flexDirection: 'row', gap: 8 },
+  codeSlot: { flex: 1, height: 48, borderWidth: 1, borderColor: colors.border, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  codeSlotActive: { borderColor: colors.primary },
+  codeInput: { ...StyleSheet.absoluteFillObject, color: 'transparent', backgroundColor: 'transparent' },
   previewCard: { borderColor: '#7637A2' },
   previewPoster: { width: '100%', aspectRatio: 16 / 9, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   posterImage: { width: '100%', height: '100%', position: 'absolute' },
